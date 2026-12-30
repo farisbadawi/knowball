@@ -1,0 +1,155 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { cap, fmt, kitOf, load, loadSport, span, terms, SPORTS, sportKit, sportName, surname, the, themeFor, useLoad, type Board, type Index, type Lite, type Sport, type SportData, type Team } from './data'
+import { MODES, sportModes, teamModes, type ModeId } from './games'
+import { bank, listYears, nameLists, norm, seeded } from './quiz'
+import { Live, Rail, Shirt } from './shirt'
+import { known, setLast, setName, streak, today, useSave, wipe } from './store'
+import { Fit, go, Link, plural, useTitle, useWall, where } from './ui'
+
+const FRONT = ['arsenal', 'los-angeles-lakers', 'nt-brazil', 'f1-ferrari', 'toronto-maple-leafs', 'barcelona', 'green-bay-packers', 'celtic', 'new-york-yankees', 'nt-argentina', 'golden-state-warriors', 'ru-new-zealand', 'borussia-dortmund', 'boston-celtics', 'manchester-city', 'san-francisco-49ers', 'nt-netherlands', 'chicago-bulls', 'juventus', 'f1-mclaren', 'los-angeles-dodgers', 'liverpool', 'cr-india', 'pittsburgh-steelers', 'real-madrid', 'edmonton-oilers', 'nt-japan', 'miami-heat', 'manchester-united', 'cr-australia', 'chelsea', 'philadelphia-eagles', 'inter-milan', 'nt-france']
+
+export function Home({ search }: { search: () => void }) {
+  const ix = useLoad<Index>('index'), s = useSave(), ts = useMemo(() => ix && ix !== 'error' ? (() => { const l = FRONT.map(id => ix.teams.find(t => t.id === id)).filter(Boolean) as Lite[], last = ix.teams.find(t => t.id === s.last); return last && !l.includes(last) ? [last, ...l] : l })() : [], [ix]), [at, setAt] = useState(() => 0)
+  useEffect(() => { const i = ts.findIndex(t => t.id === s.last); if (i > 0) setAt(i) }, [ts]); const t = ts[at] ?? ts[0], kit = t ? kitOf(t.kit) : null; useWall(kit); useTitle('Knowball')
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement || scrollY > innerHeight * .6 || !ts.length) return; if (e.key === 'ArrowRight') setAt(a => (a + 1) % ts.length); if (e.key === 'ArrowLeft') setAt(a => (a - 1 + ts.length) % ts.length) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [ts])
+  if (ix === 'error') return <main className="wide"><h1 className="q">The teams did not load.</h1><button className="go" onClick={() => location.reload()}>Try again</button></main>
+  if (!ix || !t) return <main className="hero" />
+  return <main><section className="hero" aria-roledescription="carousel" aria-label="Teams on the rail">
+      <div className="behind" aria-hidden><Fit max={330} min={60} vh={.3}>{t.kd === 'person' ? surname(t.n) : nick(t)}</Fit></div>
+      <Rail teams={ts} at={at} onAt={setAt} onOpen={() => go('/t/' + t.id)} />
+      <div className="lead-in"><h1>How well do you know ball?</h1><p>{ix.teams.length} teams and athletes. Pick a shirt.</p></div>
+      <div className="chosen" aria-live="polite"><p><b>{t.n}</b>{where(t)}</p><div className="row"><Link to={`/t/${t.id}`} className="go">{t.kd === 'person' ? 'Open their file' : 'Open this team'}</Link><button className="arrow" aria-label="Previous shirt" onClick={() => setAt((at - 1 + ts.length) % ts.length)}><Arrow flip /></button><button className="arrow" aria-label="Next shirt" onClick={() => setAt((at + 1) % ts.length)}><Arrow /></button></div></div>
+    </section>
+    <DailyStrip />
+    <Ways t={t} />
+    <section className="paper"><div className="in"><h2 className="disp big2">Every sport</h2><SportRow ix={ix} /><p className="lead dark">Or <button className="inline" onClick={search}>search for any of 23,000 players</button> and see their record.</p></div></section>
+  </main>
+}
+const nick = (t: Lite) => t.lg === 'football-clubs' || t.sp === 'f1' || /^(nt|cr|ru)-/.test(t.id) ? t.n.replace(/^(Republic of|AC|FC) /, '') : t.n.startsWith(t.c) ? t.n.slice(t.c.length).trim() || t.n : t.n.split(' ').at(-1)!
+const Arrow = ({ flip }: { flip?: boolean }) => <svg viewBox="0 0 24 24" width="22" height="22" style={flip ? { transform: 'scaleX(-1)' } : undefined} aria-hidden><path d="M4 12h15M13 5.5L19.5 12 13 18.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+
+function DailyStrip() {
+  const s = useSave(), done = s.daily[today()], n = streak(s)
+  return <section className="daily"><div className="in"><div><h2>{done ? `Today: ${done.filter(Boolean).length} of ${done.length}` : 'Seven for today'}</h2><p>{done ? 'New questions at midnight.' : 'Seven questions, the same for everyone.'}{n > 1 ? ` You have played ${n} days in a row.` : ''}</p></div>{done ? <span className="pips big">{done.map((m, i) => <i key={i} className={m ? 'ok' : 'no'} />)}</span> : null}<Link to="/daily" className="go">{done ? 'See your score' : 'Play today'}</Link>{s.missed.length > 0 && <Link to="/review" className="tape btn">Fix {plural(s.missed.length, 'mistake')}</Link>}</div></section>
+}
+/** The list of games. Each name stretches as you reach it. */
+function Ways({ t }: { t: Lite }) {
+  const team: ModeId[] = ['quiz', 'names', 'higher', 'who', 'sheet', 'order', 'number', 'sudden'], sport: ModeId[] = ['path', 'grid', 'groups', 'mystery', 'shirt', 'map'], person = t.kd === 'person', careers = ['football', 'basketball', 'american-football', 'baseball', 'hockey'].includes(t.sp), sp = careers ? t.sp : 'football'
+  const show = person ? ['quiz', 'names'] as ModeId[] : t.pc < 12 ? ['quiz', 'names', 'sudden'] as ModeId[] : team
+  return <section className="ways"><div className="in two"><div><h2 className="lab">Play {the({ n: t.n, lg: t.lg })}</h2><ul>{show.map(m => <Way key={m} to={`/play/${m}/t/${t.id}`} m={m} />)}</ul></div><div><h2 className="lab">Play all of {sportName(sp).toLowerCase()}</h2><ul>{sport.filter(m => m !== 'mystery' || sp !== 'baseball').map(m => <Way key={m} to={`/play/${m}/s/${sp}`} m={m} />)}</ul></div></div></section>
+}
+const Way = ({ to, m, best }: { to: string; m: ModeId; best?: number }) => <li><Link to={to} className="way"><b>{MODES[m].n}</b><span>{MODES[m].d}{best != null && ` Best: ${best}.`}</span></Link></li>
+const SportRow = ({ ix }: { ix: Index }) => <ul className="sports">{SPORTS.map(s => { const n = ix.teams.filter(t => t.sp === s.id).length, l = ix.packs[s.id]?.length ?? 0; return <li key={s.id}><Link to={`/s/${s.id}`}><Shirt kit={sportKit(s.id)} w={132} shadow={.16} /><b>{s.n}</b><small>{n ? `${n} ${s.id === 'tennis' ? 'players' : s.id === 'f1' ? 'teams and drivers' : 'teams'}` : plural(l, 'list')}</small></Link></li> })}</ul>
+
+export function SportPage({ id }: { id: string }) {
+  const ix = useLoad<Index>('index'), [d, setD] = useState<SportData | null>(null), kit = sportKit(id), s = useSave(); useWall(kit); useTitle(sportName(id)); useEffect(() => { setD(null); loadSport(id).then(setD) }, [id])
+  const groups = useMemo(() => { const m = new Map<string, Lite[]>(); if (ix && ix !== 'error') for (const t of ix.teams.filter(t => t.sp === id)) { const k = ['nba', 'nfl', 'mlb', 'nhl'].includes(t.lg) ? `${t.lg.toUpperCase()} ${t.g.replace(/^(NBA|NFL|MLB|NHL) /, '')}` : t.lg === 'football-nations' ? `National teams, ${t.g}` : t.g; m.set(k, [...m.get(k) ?? [], t]) } return [...m] }, [ix, id])
+  if (!ix || ix === 'error' || !d) return <main className="wide"><p className="lead">Getting the kit out.</p></main>
+  const ms = sportModes(id, d, ix)
+  return <main><section className="team-hero sport"><div className="in"><Fit as="h1" max={250} min={54} className="disp name">{sportName(id)}</Fit><ul className="waylist">{ms.map(m => <Way key={m} to={`/play/${m}/s/${id}`} m={m} best={s.best[`${m}:s:${id}`]} />)}</ul></div></section>
+    {groups.length > 0 && <section className="paper"><div className="in">{groups.map(([g, l]) => <div key={g} className="rack"><h2>{g}</h2><ul>{l.map(t => <li key={t.id}><Link to={'/t/' + t.id}><Shirt kit={kitOf(t.kit)} w={104} shadow={.16} /><span>{t.n}</span></Link></li>)}</ul></div>)}</div></section>}
+    {d.lists.length > 0 && <section className="paper lines"><div className="in"><h2 className="disp big2">Lists to learn</h2><ul className="lists dark">{d.lists.map(l => <ListItem key={l.id} l={l} sp={id} best={s.best[`names:${id}:${l.id}`]} />)}</ul></div></section>}</main>
+}
+function ListItem({ l, sp, best }: { l: SportData['lists'][0]; sp: string; best?: number }) {
+  const [open, set] = useState(false), rows = l.kind === 'year' ? l.rows.slice().reverse() : l.rows
+  return <li className={open ? 'open' : ''}><div><button aria-expanded={open} onClick={() => set(!open)}><b>{l.t}</b><span>{plural(rows.length, 'row')}{best != null && `, best ${best}%`}</span></button><Link to={`/play/names/s/${sp}?list=${l.id}`} className="tape btn">Fill it in</Link></div>
+    {open && <div className="tablewrap"><table><tbody>{rows.map((x, i) => <tr key={i}><td className="n">{l.kind === 'year' ? x.k : i + 1}</td><th>{x.a}</th>{x.v != null && <td className="n">{fmt(x.v, 'x')}</td>}{(x.x ?? []).map(([a, b]) => <td key={a}><small>{a}</small> {b}</td>)}</tr>)}</tbody></table><p className="src">From Wikipedia, "{l.src}".</p></div>}</li>
+}
+
+export function TeamPage({ id }: { id: string }) {
+  const ix = useLoad<Index>('index'), t = useLoad<Team>('t/' + id), s = useSave(), lite = ix && ix !== 'error' ? ix.teams.find(x => x.id === id) : undefined, kit = lite ? kitOf(lite.kit) : null; useWall(kit); useTitle(lite?.n ?? 'Team')
+  useEffect(() => { if (lite) setLast(lite.id) }, [lite?.id])
+  const info = useMemo(() => t && t !== 'error' && ix && ix !== 'error' ? { ms: teamModes(t, ix), n: bank(t, ix.teams, seeded(1)).length } : null, [t, ix])
+  if (t === 'error' || ix && !lite) return <main className="wide"><h1 className="q">There is no file for that team.</h1><button className="go" onClick={() => go('/')}>Back to the rail</button></main>
+  if (!lite || !kit) return <main className="wide"><p className="lead">Getting the kit out.</p></main>
+  const have = known(s, id), tt = t as Team | null, top = tt?.honours.slice(0, 2) ?? []
+  return <main><section className="team-hero"><div className="in"><Fit as="h1" max={300} min={48} vh={.27} className="disp name">{lite.n}</Fit>
+      <div className="th"><div className="stage"><Live kit={kit} print={{ name: lite.kd === 'person' ? surname(lite.n) : lite.s, number: tt?.info?.founded ? String(tt.info.founded).slice(2) : 1 }} /></div>
+        <div className="tplay">{info && tt && <><p className="facts">{sum(tt, lite)}</p><div className="know"><p><b>{have}</b> of {info.n} facts learned</p><span><i style={{ width: `${Math.min(100, have / info.n * 100)}%` }} /></span></div><ul className="waylist">{info.ms.map(m => <Way key={m} to={`/play/${m}/t/${id}`} m={m} best={s.best[`${m}:t:${id}`]} />)}</ul></>}</div></div></div></section>
+    {tt && <File t={tt} kit={kit} lite={lite} top={top} />}</main>
+}
+// The trophies people ask about first. Anything else keeps the order of the source article.
+const BIG = [/^(FIFA |Rugby |Cricket |ICC )?(ODI )?World Cup$/, /^(World Series|Super Bowl|Stanley Cup|NBA championship|Constructors' championship|Drivers' championship)$/, /^(First Division( \/ Premier League.*)?|Premier League|La Liga|Serie A|Ligue 1|Eredivisie|Primeira Liga|German Champions \/ Bundesliga|Bundesliga|Süper Lig|MLS Cup|Scottish League Championship|Saudi Pro(fessional)? League)$/, /^(European Cup( \/ UEFA Champions League)?|UEFA Champions League|Copa Libertadores|AFC Champions League.*|CAF Champions League)$/, /(Copa América|European Championship|Africa(n)? Cup of Nations|AFC Asian Cup|Gold Cup)$/, /^(FA Cup|Copa del Rey|Coppa Italia|DFB-Pokal|Coupe de France|T20 World Cup|Champions Trophy)$/]
+const weight = (n: string) => { const i = BIG.findIndex(r => r.test(n)); return i < 0 ? 99 : i }
+// Old and new names of one trophy share a count, so the newer name alone would be wrong.
+const label = (n: string) => /^First Division|^German Champions/.test(n) ? 'league title' : /^European Cup \//.test(n) ? 'European Cup' : /Copa América$/.test(n) ? 'Copa América' : n.replace(/^CAF /, '').replace(/^CONCACAF Championship \/ /, '')
+const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`
+const sum = (t: Team, l: Lite) => {
+  const i = t.info, all = t.honours.filter(h => h.c && !/runners-up|qualif|second|segunda|^2\.|serie b|ligue 2|third|pennant|conference|before the/i.test(h.n)).map((h, k) => ({ h, k, w: weight(h.n) })).sort((a, b) => a.w - b.w || a.k - b.k), top = all.filter(x => x.w < 99), h = (top.length ? top.slice(0, 3) : all.slice(0, 2)).map(({ h }) => `${label(h.n)} ${times(h.c)}`)
+  return [t.kind === 'person' ? Object.entries(t.person ?? {}).slice(0, 3).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(', ') : i?.founded ? `Founded in ${i.founded}.` : '', i?.venue ? `Home: ${i.venue.name}${l.c && !i.venue.name.includes(l.c) ? ', ' + l.c : ''}.` : '', h.length ? `Won: ${h.join(', ')}.` : ''].filter(Boolean).map(x => /[.]$/.test(x) ? x : x + '.').join(' ')
+}
+
+const Sec = ({ id, h, children, play }: { id: string; h: string; children: ReactNode; play?: ReactNode }) => <section id={id} className="sec"><header><h2>{h}</h2>{play}</header><div>{children}</div></section>
+function File({ t, kit, lite }: { t: Team; kit: ReturnType<typeof kitOf>; lite: Lite; top?: unknown }) {
+  const lists = useMemo(() => nameLists(t), [t]), fill = (p: string) => { const l = lists.find(l => l.id.startsWith(p)); return l ? <Link to={`/play/names/t/${t.id}?list=${encodeURIComponent(l.id)}`} className="tape btn">Name them from memory</Link> : null }
+  const best = (t.seasons ?? []).filter(s => s.w).sort((a, b) => b.w - a.w).slice(0, 8), h = t.honours.filter(h => h.c)
+  return <div className="paper file"><div className="in">
+    {t.story.intro.length > 0 && <Sec id="story" h="The story"><Story t={t} /></Sec>}
+    {h.length > 0 && <Sec id="trophies" h="Trophies" play={fill('y:')}><ul className="cups">{h.map(x => <li key={x.n}><b>{x.c}</b><div><h3>{x.n}</h3>{x.y && <p>{x.who ? x.y.map((y, i) => `${y} ${x.who![i]}`).join(', ') : listAll(x.y)}</p>}</div></li>)}</ul></Sec>}
+    {t.boards.length > 0 && <Sec id="players" h={t.kind === 'person' ? 'Records' : 'Players and numbers'} play={t.kind === 'person' ? null : fill(t.boards[0].id)}><Boards bs={t.boards} /></Sec>}
+    {!!t.squad?.length && t.squad.some(p => p.no != null && p.no !== '') && <Sec id="squad" h={t.sport === 'f1' ? 'Drivers' : 'The squad'} play={fill('squad')}><ul className="squadwall">{t.squad.filter(p => p.no != null && p.no !== '').sort((a, b) => +a.no! - +b.no!).map(p => <li key={p.n + p.no}><Link to={'/p/' + encodeURIComponent(p.n)}><Shirt kit={kit} w={118} back print={{ number: p.no, name: surname(p.n) }} shadow={.16} /><b>{p.n}</b><small>{[p.p, p.c ?? p.club ?? p.col].filter(Boolean).join(', ')}</small></Link></li>)}</ul></Sec>}
+    {!!t.bosses?.length && <Sec id="bosses" h={t.bossTitle ?? 'Managers'} play={fill('bosses')}><Rows head={['Name', 'Years', ...(t.bosses.some(b => b.w) ? ['Wins'] : [])]} rows={t.bosses.slice().reverse().map(b => [b.n, years(b), ...(t.bosses!.some(z => z.w) ? [b.w ?? ''] : [])])} /></Sec>}
+    {!!t.captains?.length && <Sec id="captains" h="Captains" play={fill('captains')}><Rows head={['Name', 'Years']} rows={t.captains.slice().reverse().map(b => [b.n, years(b)])} /></Sec>}
+    {!!t.retired?.length && <Sec id="retired" h="Retired numbers" play={fill('retired')}><ul className="squadwall">{t.retired.map(p => <li key={p.no + p.n}><Shirt kit={kit} w={96} back print={{ number: p.no, name: surname(p.n) }} shadow={.16} /><b>{p.n}</b></li>)}</ul></Sec>}
+    {!!t.finals?.length && <Sec id="finals" h="Major finals"><Rows head={['Year', 'Tournament', 'Result', 'Opponent', 'Score']} rows={t.finals.slice().reverse().map(f => [f.y, f.e, f.r, f.o, f.s])} /></Sec>}
+    {best.length > 3 && <Sec id="seasons" h={t.sport === 'f1' ? 'Best seasons' : 'Best regular seasons'}><Rows head={['Season', 'Wins', ...(best[0].l != null ? ['Losses'] : [])]} rows={best.map(s => [s.y, s.w, ...(best[0].l != null ? [s.l ?? ''] : [])])} /></Sec>}
+    {!!t.draft?.length && <Sec id="draft" h="First round picks" play={fill('draft')}><Rows head={['Year', 'Pick', 'Player', 'Position', 'College']} rows={t.draft.filter(d => d.r === 1).slice().reverse().map(d => [d.y, d.k, d.n, d.p ?? '', d.col ?? ''])} /></Sec>}
+    {t.info?.venue && <Sec id="ground" h="Home ground" play={lite.ll && lite.kd === 'team' ? <Link to={`/play/map/s/${t.sport}`} className="tape btn">Find it on the map</Link> : null}><p className="big3">{t.info.venue.name}</p><p>{[t.info.venue.cap && `Holds ${t.info.venue.cap.toLocaleString('en-US')}.`, t.info.venue.op && `Opened in ${t.info.venue.op}.`, t.info.nick?.length && `Nicknames for the team: ${t.info.nick.join(', ')}.`].filter(Boolean).join(' ')}</p></Sec>}
+    {t.record && <Sec id="record" h="All-time record"><p>{t.name} have played {t.record.p.toLocaleString('en-US')} internationals: {t.record.w} wins, {t.record.d} draws and {t.record.l} defeats.{t.record.big ? ` The biggest win was ${t.record.big[0]}-${t.record.big[1]} against ${t.record.big[2]} in ${t.record.big[3]}.` : ''}{t.record.wc?.length ? ` World Cups played: ${listYears(t.record.wc.map(Number))}.` : ''}</p></Sec>}
+    <p className="src">Text adapted from the Wikipedia article <a href={`https://en.wikipedia.org/wiki/${encodeURIComponent(t.wiki.replace(/ /g, '_'))}`}>{t.wiki}</a>, under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Numbers: {(t.src ?? []).join(', ')}. <Link to="/about">About the data</Link></p>
+  </div></div>
+}
+const years = terms
+const listAll = (y: number[]) => y.join(', ')
+function Story({ t }: { t: Team }) {
+  const [all, set] = useState(false), ch = t.story.chapters, show = all ? ch : ch.slice(0, 2)
+  return <div className="story"><p className="first">{t.story.intro[0]}</p>{t.story.intro.slice(1).map((p, i) => <p key={i}>{p}</p>)}{show.map(c => <section key={c.h}><h3>{c.h}</h3>{c.p.map((p, i) => <p key={i}>{p}</p>)}</section>)}{ch.length > 2 && <button className="tape btn" onClick={() => set(!all)}>{all ? 'Show less' : `Read the other ${ch.length - 2} chapters`}</button>}</div>
+}
+function Rows({ head, rows }: { head: string[]; rows: (string | number)[][] }) { const [all, set] = useState(false); return <><div className="tablewrap"><table><thead><tr>{head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{(all ? rows : rows.slice(0, 12)).map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={typeof c === 'number' ? 'n' : ''}>{c}</td>)}</tr>)}</tbody></table></div>{rows.length > 12 && <button className="tape btn" onClick={() => set(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}</> }
+function Boards({ bs }: { bs: Board[] }) {
+  const [k, setK] = useState(0), [col, setCol] = useState(0), [q, setQ] = useState(''), [all, setAll] = useState(false), b = bs[k] ?? bs[0], low = b.cols[col]?.k === 'era'
+  const rows = useMemo(() => b.rows.filter(r => !q || norm(r.n).includes(norm(q))).slice().sort((x, y) => { const a = x.v[col], z = y.v[col]; return a == null ? 1 : z == null ? -1 : low ? a - z : z - a }), [b, col, q]), when = b.rows.some(r => r.f), link = !b.what
+  return <><div className="tabs">{bs.length > 1 && bs.map((x, i) => <button key={x.id} aria-pressed={i === k} onClick={() => { setK(i); setCol(0); setAll(false) }}>{x.n}</button>)}{b.rows.length > 12 && <input value={q} onChange={e => setQ(e.target.value)} placeholder="Find a name" aria-label="Find a name in this table" />}</div>
+    <div className="tablewrap"><table><thead><tr><th className="n" /><th>Name</th>{b.cols.map((c, i) => <th key={c.k} className="n" aria-sort={i === col ? low ? 'ascending' : 'descending' : undefined}><button onClick={() => setCol(i)}>{c.n}</button></th>)}{when && <th>Years</th>}</tr></thead><tbody>{(all || q ? rows : rows.slice(0, 15)).map((r, i) => <tr key={r.n + i}><td className="n dim">{i + 1}</td><th>{link ? <Link to={'/p/' + encodeURIComponent(r.n)}>{r.n}</Link> : r.n}</th>{b.cols.map((c, j) => <td key={c.k} className={'n' + (j === col ? ' on' : '')}>{r.v[j] == null ? '' : fmt(r.v[j]!, c.k)}</td>)}{when && <td>{r.s1 ?? years(r)}</td>}</tr>)}</tbody></table></div>
+    {!q && rows.length > 15 && <button className="tape btn" onClick={() => setAll(!all)}>{all ? 'Show the top 15' : `Show all ${rows.length}`}</button>}{q && !rows.length && <p>Nobody by that name in this table.</p>}{b.part && <p className="dim">Well known players only. This is not a complete list, so it does not show club records.</p>}</>
+}
+
+/** Everything the files say about one player, team by team. */
+export function PlayerPage({ name }: { name: string }) {
+  const ix = useLoad<Index>('index'), pl = useLoad<[string, ...number[]][]>('players'), [ts, setTs] = useState<Team[] | null>(null), [car, setCar] = useState<SportData['careers'][0] | null>(null); useTitle(name)
+  const ids = useMemo(() => ix && ix !== 'error' && pl && pl !== 'error' ? (pl.find(p => p[0] === name)?.slice(1) as number[] | undefined)?.map(i => ix.teams[i]) ?? [] : null, [ix, pl, name])
+  useEffect(() => { if (!ids) return; let on = true; Promise.all(ids.map(t => load<Team>('t/' + t.id))).then(x => on && setTs(x)); if (ids[0]) loadSport(ids[0].sp).then(d => on && setCar(d.careers.find(c => c.n === name) ?? null)); return () => { on = false } }, [ids])
+  const lite = ids?.[0], kit = lite ? kitOf(lite.kit) : null; useWall(kit)
+  if (ids && !ids.length) return <main className="wide"><h1 className="q">{name} is not in the files yet.</h1><button className="go" onClick={() => go('/')}>Back to the rail</button></main>
+  if (!ts || !ids || !kit) return <main className="wide"><p className="lead">Finding their shirt.</p></main>
+  const no = ts.map(t => t.squad?.find(p => p.n === name)?.no ?? t.retired?.find(p => p.n === name)?.no).find(x => x != null && x !== ''), bio = ts.map(t => t.squad?.find(p => p.n === name)).find(Boolean), row = ts.flatMap(t => t.boards.flatMap(b => b.rows)).find(r => r.n === name && (r.p || r.c))
+  return <main><section className="team-hero"><div className="in"><Fit as="h1" max={260} min={48} className="disp name">{name}</Fit><div className="th"><div className="stage"><Live kit={kit} turned print={{ name: surname(name), number: no }} /></div><div className="tplay">
+    <p className="facts">{[row?.p ?? bio?.p ?? car?.p, (row?.c ?? bio?.c ?? car?.c) && `from ${row?.c ?? bio?.c ?? car?.c}`, (bio?.b ?? car?.b) && `born in ${bio?.b ?? car?.b}`].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase())}</p>
+    {ts.map((t, i) => { const th = themeFor(kitOf(ids[i].kit)), bs = t.boards.filter(b => !b.what).flatMap(b => { const rs = b.cols.map((c, j) => { const r = b.rows.find(r => r.n === name); if (!r || r.v[j] == null) return null; const rank = 1 + b.rows.filter(z => c.k === 'era' ? false : (z.v[j] ?? -1) > r.v[j]!).length; return { c, v: r.v[j]!, rank: c.k === 'era' || b.part ? 0 : rank, s: r.s1 ?? span(r) } }).filter(Boolean) as { c: Board['cols'][0]; v: number; rank: number; s: string }[]; return rs.length ? [{ b, rs }] : [] }), boss = t.bosses?.filter(b => b.n === name) ?? []
+      return <article key={t.id} className="stint" style={{ background: th.paper, color: th.text }}><Shirt kit={kitOf(ids[i].kit)} w={86} shadow={.16} /><div><h2><Link to={'/t/' + t.id}>{t.name}</Link></h2>{bs[0]?.rs[0]?.s && <p>{cap(bs[0].rs[0].s)}</p>}{bs.map(({ b, rs }) => <div key={b.id}>{bs.length > 1 && <h3>{b.n}</h3>}<dl>{rs.map(x => <div key={x.c.k}><dt>{x.c.n}</dt><dd>{fmt(x.v, x.c.k)}{x.rank > 0 && x.rank <= 10 && <small>{x.rank === 1 ? 'the most on the list' : `number ${x.rank} on the list`}</small>}</dd></div>)}</dl></div>)}{boss.map((b, j) => <p key={j}>{(t.bossTitle ?? 'Managers').replace(/(ch)es$|s$/, '$1')}, {years(b)}{b.w ? `, ${b.w} wins` : ''}.</p>)}</div></article> })}
+    {car && <article className="stint line"><div><h2>Whole career</h2><Rows head={['Team', 'Years', 'Games', ...(car.path.some(p => p[4]) ? ['Goals'] : [])]} rows={car.path.map(p => [p[0], p[2] ? p[1] === p[2] ? String(p[1]) : `${p[1]} to ${p[2]}` : `${p[1]} to now`, p[3] ?? '', ...(car.path.some(z => z[4]) ? [p[4] ?? ''] : [])])} /></div></article>}
+  </div></div></div></section></main>
+}
+
+export function You() {
+  const s = useSave(), ix = useLoad<Index>('index'), kit = ix && ix !== 'error' ? kitOf((ix.teams.find(t => t.id === s.last) ?? ix.teams[0]).kit) : null, [n, setN] = useState(s.name), [sure, setSure] = useState(false), sub = useRef<HTMLInputElement>(null); useWall(kit); useTitle('You')
+  if (!ix || ix === 'error' || !kit) return <main className="wide"><p className="lead">Getting the kit out.</p></main>
+  const by = new Map<string, number>(); for (const k in s.facts) if (s.facts[k][0] > 0) { const id = k.split(':')[0]; by.set(id, (by.get(id) ?? 0) + 1) }
+  const room = ix.teams.filter(t => by.has(t.id)).sort((a, b) => by.get(b.id)! - by.get(a.id)!), run = streak(s), total = Object.values(s.facts).filter(f => f[0] > 0).length
+  return <main><section className="team-hero you"><div className="in"><div className="th"><div className="stage"><Live kit={kit} turned print={{ name: n || 'You', number: Math.min(999, total) }} /></div><div className="tplay"><h1 className="disp verdict">{total ? `${plural(total, 'fact')} learned` : 'Your shirt is waiting'}</h1>
+    <label className="field">Name on the back<input ref={sub} value={n} maxLength={14} onChange={e => { setN(e.target.value); setName(e.target.value) }} placeholder="Your name" autoComplete="off" /></label>
+    <p className="facts">{s.asked ? `You got ${s.right} of ${s.asked} questions right (${Math.round(s.right / s.asked * 100)}%) over ${plural(s.days.length, 'day')}.${run > 1 ? ` Current run: ${run} days.` : ''}` : 'Answer a question and it counts here.'}</p>
+    <p className="row">{s.missed.length ? <Link to="/review" className="go">Fix {plural(s.missed.length, 'mistake')}</Link> : <Link to="/" className="go">Pick a team</Link>}<Link to="/daily" className="tape btn">Today's seven</Link></p></div></div></div></section>
+    <section className="paper"><div className="in"><h2 className="disp big2">Your kit room</h2>{room.length ? <ul className="squadwall">{room.map(t => <li key={t.id}><Link to={'/t/' + t.id}><Shirt kit={kitOf(t.kit)} w={118} shadow={.16} /><b>{t.n}</b><small>{plural(by.get(t.id)!, 'fact')} learned</small></Link></li>)}</ul> : <p>Every team you learn something about hangs here.</p>}
+      <p className="src">Your progress is saved in this browser only. {sure ? <><button className="inline" onClick={() => { wipe(); setN(''); setSure(false) }}>Yes, erase everything</button> or <button className="inline" onClick={() => setSure(false)}>keep it</button></> : <button className="inline" onClick={() => setSure(true)}>Erase my progress</button>}</p></div></section></main>
+}
+
+export function About() {
+  const ix = useLoad<Index>('index'), kit = sportKit('football'); useWall(kit); useTitle('About')
+  return <main><section className="paper about"><div className="in"><h1 className="disp big2">About the data</h1><div className="story">
+    <p className="first">Every question is built from public records{ix && ix !== 'error' ? `, last gathered on ${new Date(ix.built).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}. Shirts are drawn from plain colours. There are no club badges, sponsors or photos here, and no team or league is connected with this site.</p>
+    <h3>Where it comes from</h3><ul><li>Histories, trophies, squads, NBA, cricket and rugby player records, and sport-wide lists: <a href="https://en.wikipedia.org">Wikipedia</a>, under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The history text on this site is available under the same licence.</li><li>Grounds, founding years and football careers: <a href="https://www.wikidata.org">Wikidata</a>, public domain.</li><li>NFL: <a href="https://github.com/nflverse/nflverse-data">nflverse</a>, CC BY 4.0.</li><li>Formula 1: <a href="https://github.com/f1db/f1db">F1DB</a>, CC BY 4.0.</li><li>International football results: <a href="https://github.com/martj42/international_results">Mart Jürisoo</a>, public domain.</li><li>Football since 2012: the open <a href="https://github.com/dcaribou/transfermarkt-datasets">transfermarkt-datasets</a> project, public domain.</li><li>Ice hockey and baseball: the public statistics feeds of the NHL and MLB, and the Lahman baseball database.</li><li>Maps: Natural Earth, public domain.</li></ul>
+    <h3>What to know about the numbers</h3><ul><li>NFL player totals start in 1999, when the open play records begin. Older greats appear in the sport-wide lists instead.</li><li>Football tables marked "since 2012" cover the competitions in that dataset, so a total can differ a little from the club's own count.</li><li>American team records follow the franchise, so a Minneapolis Lakers season counts for Los Angeles.</li><li>NFL careers that began before 1999 are left out of the career games unless the draft shows where they started.</li><li>Football careers come from volunteers and can miss a loan or a short spell.</li><li>Tables called "Famous players" hold well known names only, so the game never uses them to ask who holds a club record.</li></ul>
+    <h3>Found a mistake?</h3><p>Records change and volunteers slip. <a href="https://github.com/farisbadawi/knowball/issues">Report it on GitHub</a> and say which question it was.</p></div></div></section></main>
+}
+export type { Sport }

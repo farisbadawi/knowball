@@ -1,0 +1,33 @@
+{
+  "name": "knowball",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Learn everything about every team you care about, by playing.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite --port 5211 --strictPort",
+    "build": "tsc --noEmit -p . && vite build",
+    "preview": "vite preview --port 5212 --strictPort",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/anybody": "^6.0.2",
+    "@fontsource-variable/hanken-grotesk": "^6.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/topojson-client": "^3.1.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^3.2.7"
+  }
+}
