@@ -315,3 +315,7 @@ footer{display:flex;flex-wrap:wrap;gap:10px 26px;padding:34px var(--pad) 44px;fo
   .graph svg{height:46svh}.yrs li{font-size:12px}.lanes{height:calc(8*42px)}.lane{height:42px}.meet{gap:10px}.meet .still,.blankshirt{width:112px!important;height:auto!important}.meet .led{padding:10px 12px;width:min(100%,150px)}.tf.three{gap:8px}.dated .tf .tape{padding:8px;min-height:62px}.dated .tf kbd{display:none}.dated .tf b{font-size:21px}.dared{font-size:15px}.daycard{padding:14px 16px;gap:14px}.daycard em{font-size:20px}
 }
 @media (prefers-reduced-motion:reduce){.graph .real{animation:none}.lane,.lane i{transition:none}}
+
+/* The front page board */
+.unbeaten{background:linear-gradient(#1b2125,#0f1315);color:#fff;--ink:#fff;--wall:#14181b}.unbeaten .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px clamp(30px,6vw,110px);align-items:center;padding-top:clamp(48px,8vh,90px);padding-bottom:clamp(48px,8vh,90px)}.unbeaten .big2{color:#fff}.unbeaten .lead{margin:14px 0 22px;max-width:46ch}.unbeaten ul{gap:10px}.unbeaten li{margin:0}.unbeaten .fourth{margin:0 15px;background:linear-gradient(#0b0d0e,#050606)}.unbeaten .led svg{height:clamp(84px,13vw,190px)}.unbeaten .tape.lit{background:#ffb01f;color:#1a1200}
+@media (max-width:900px){.unbeaten .in{grid-template-columns:minmax(0,1fr)}.unbeaten .fourth{grid-row:1}}

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cap, fmt, kitOf, load, loadSport, nick, span, terms, SPORTS, sportKit, sportName, surname, the, themeFor, useLoad, type Board, type Index, type Lite, type Sport, type SportData, type Team } from './data'
 import { Crowd, hasGL, VIEWS } from './crowd'
 import { MODES, sportModes, teamModes, useCount, type ModeId } from './games'
+import { Led } from './arcade'
 import { decadesOf, EraScarf, useEra } from './era'
 import { Jump, Trail, up } from './nav'
 import { seasonFacts, Seasons } from './season'
 import { dareTo, dayMode } from './link'
 import { bank, hash, listYears, nameLists, norm, pick, seeded, shuffle } from './quiz'
-import { Live, Rail, Shirt, type LiveApi } from './shirt'
+import { calm, Live, Rail, Shirt, type LiveApi } from './shirt'
 import { known, setLast, setName, streak, today, useSave, wipe } from './store'
 import type { Book } from './seasons'
 import { eraName, fitEra } from './stats'
@@ -36,6 +37,7 @@ export function Home({ search, browse }: { search: () => void; browse: () => voi
       <div className="chosen" aria-live="polite"><p><b>{t.n}</b>{where(t)}</p><div className="row"><Link to={`/t/${t.id}`} className="go">{t.kd === 'person' ? 'Open their file' : 'Open this team'}</Link><button className="tape btn" onClick={browse}>All teams</button><button className="arrow" aria-label="Previous shirt" onClick={() => setAt((at - 1 + ts.length) % ts.length)}><Arrow flip /></button><button className="arrow" aria-label="Next shirt" onClick={() => setAt((at + 1) % ts.length)}><Arrow /></button></div></div>
     </section>
     <DailyStrip />
+    <Unbeaten />
     <Ways t={t} />
     <section className="paper"><div className="in"><h2 className="disp big2">Every sport</h2><SportRow ix={ix} /><p className="lead dark">Or <button className="inline" onClick={search}>search for any of 23,000 players</button> and see their record.</p></div></section>
   </main>
@@ -47,10 +49,17 @@ function DailyStrip() {
   return <section className="daily"><div className="in"><div><h2>{done ? `Today: ${done.filter(Boolean).length} of ${done.length}` : 'Seven for today'}</h2><p>{done ? 'New questions at midnight.' : 'Seven questions, the same for everyone.'}{n > 1 ? ` You have played ${n} days in a row.` : ''}</p></div>{done ? <span className="pips big">{done.map((m, i) => <i key={i} className={m ? 'ok' : 'no'} />)}</span> : null}<Link to="/daily" className="go">{done ? 'See your score' : 'Play today'}</Link>{s.missed.length > 0 && <Link to="/review" className="tape btn">Fix {plural(s.missed.length, 'mistake')}</Link>}</div></section>
 }
 /** The list of games. Each name stretches as you reach it. */
+/** The games to show first, for a team that can fill them. */
+const BEST: ModeId[] = ['fifteen', 'draw', 'spin', 'blind', 'race', 'stats', 'bingo', 'over', 'lineup', 'score', 'today', 'quiz', 'names', 'higher', 'timeline', 'number', 'sudden']
 function Ways({ t }: { t: Lite }) {
-  const team: ModeId[] = ['quiz', 'names', 'higher', 'who', 'sheet', 'order', 'number', 'sudden'], sport: ModeId[] = ['path', 'grid', 'groups', 'mystery', 'shirt', 'map'], person = t.kd === 'person', careers = ['football', 'basketball', 'american-football', 'baseball', 'hockey'].includes(t.sp), sp = t.sp, wide = sport.filter(m => m === 'shirt' || m === 'map' ? !!SPORTWIDE[m]?.includes(sp) : careers)
-  const show = person ? ['quiz', 'names'] as ModeId[] : t.pc < 12 ? ['quiz', 'names', 'sudden'] as ModeId[] : team
-  return <section className="ways"><div className="in two"><div><h2 className="lab">Play {the({ n: t.n, lg: t.lg })}</h2><ul>{show.map(m => <Way key={m} to={`/play/${m}/t/${t.id}`} m={m} />)}</ul></div><div><h2 className="lab">Play all of {sportName(sp).replace(/^(?!Formula)./, c => c.toLowerCase())}</h2><ul>{[...(['quiz', 'names'] as ModeId[]).slice(0, wide.length ? 0 : 2), ...wide.filter(m => m !== 'mystery' || sp !== 'baseball')].map(m => <Way key={m} to={`/play/${m}/s/${sp}`} m={m} />)}</ul></div></div></section>
+  const sp = t.sp, team = useMemo(() => { const l = BEST.filter(m => teamModes(t).includes(m)); return ['quiz' as ModeId, ...l.filter(m => m !== 'quiz')].slice(0, 6) }, [t]), wide = SPORTY.filter(m => m !== 'perfect' && (m === 'shirt' || m === 'map' ? !!SPORTWIDE[m]?.includes(sp) : ['football', 'basketball', 'american-football', 'baseball', 'hockey'].includes(sp)) && (m !== 'mystery' || sp !== 'baseball'))
+  return <section className="ways"><div className="in two"><div><h2 className="lab">Play {the({ n: t.n, lg: t.lg })}</h2><ul>{team.map(m => <Way key={m} to={`/play/${m}/t/${t.id}`} m={m} />)}</ul><p className="row"><Link to={`/t/${t.id}`} className="tape btn">All {teamModes(t).length} games for this team</Link></p></div><div><h2 className="lab">Play all of {sportName(sp).replace(/^(?!Formula)./, c => c.toLowerCase())}</h2><ul>{(wide.length ? wide : ['quiz', 'names'] as ModeId[]).map(m => <Way key={m} to={`/play/${m}/s/${sp}`} m={m} />)}</ul></div></div></section>
+}
+const SEASONS: [sport: string, rec: string][] = [['american-football', '17-0'], ['baseball', '162-0'], ['basketball', '82-0'], ['football', '38-0-0'], ['hockey', '82-0-0']]
+/** The big one, on the front page, with a board that runs through every sport's perfect record. */
+function Unbeaten() {
+  const [i, setI] = useState(0), [held, hold] = useState(false); useEffect(() => { if (held || calm()) return; const t = setInterval(() => setI(n => (n + 1) % SEASONS.length), 2200); return () => clearInterval(t) }, [held])
+  return <section className="unbeaten"><div className="in"><div><h2 className="disp big2">Could your five go unbeaten?</h2><p className="lead">Spin a team and a decade, take one player, five times over. Then play a real schedule and see how far they get.</p><ul className="row" onPointerLeave={() => hold(false)}>{SEASONS.map(([sp], k) => <li key={sp} onPointerEnter={() => { hold(true); setI(k) }} onFocus={() => { hold(true); setI(k) }}><Link to={`/play/perfect/s/${sp}`} className={'tape btn' + (k === i ? ' lit' : '')}>{sportName(sp)}</Link></li>)}</ul></div><div className="fourth" aria-hidden><Led v={SEASONS[i][1]} size="big" /></div></div></section>
 }
 const Way = ({ to, m, best }: { to: string; m: ModeId; best?: number }) => <li><Link to={to} className="way"><b>{MODES[m].n}</b><span>{MODES[m].d}{best != null && ` Best: ${best}.`}</span></Link></li>
 const SportRow = ({ ix }: { ix: Index }) => <ul className="sports">{SPORTS.map(s => { const n = ix.teams.filter(t => t.sp === s.id).length, l = ix.packs[s.id]?.length ?? 0; return <li key={s.id}><Link to={`/s/${s.id}`}><Shirt kit={sportKit(s.id)} w={132} shadow={.16} /><b>{s.n}</b><small>{n ? `${n} ${s.id === 'tennis' ? 'players' : s.id === 'f1' ? 'teams and drivers' : 'teams'}` : plural(l, 'list')}</small></Link></li> })}</ul>
