@@ -82,3 +82,7 @@ describe('the story behind an answer', () => {
     expect(ambiguous(rows, 'ronaldo', none)).toBe(false); expect(match(rows, 'zidane', none)).toEqual([2]); expect(nearly(rows, 'zidnae', none)).toEqual([2]); expect(nearly(rows, 'zidnae', new Set([2]))).toEqual([])
   })
 })
+it('races, tournaments and cars go by their short names, never by "prix" or "open" alone', () => {
+  expect(accepts('Monaco Grand Prix')).toEqual(expect.arrayContaining(['monaco'])); expect(accepts('Monaco Grand Prix')).not.toContain('prix'); expect(accepts('Monaco Grand Prix')).not.toContain('grand prix')
+  expect(accepts('2007 Canadian Grand Prix')).toContain('canadian 2007'); expect(accepts('US Open')).not.toContain('open'); expect(accepts('Mercedes F1 W05 Hybrid')).toContain('w05'); expect(accepts('Mercedes F1 W05 Hybrid')).not.toContain('hybrid'); expect(accepts('Ferrari SF90')).toContain('sf90')
+})

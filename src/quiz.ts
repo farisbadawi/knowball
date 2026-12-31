@@ -22,14 +22,19 @@ const NICK: Record<string, string[]> = {
   'internazionale': ['inter', 'inter milan'], 'inter milan': ['inter', 'internazionale'], 'ac milan': ['milan'], 'milan': ['ac milan'], 'atletico madrid': ['atletico'], 'athletic bilbao': ['athletic', 'bilbao'], 'borussia dortmund': ['dortmund', 'bvb'], 'borussia monchengladbach': ['gladbach', 'monchengladbach'], 'bayern munich': ['bayern'], 'bayer leverkusen': ['leverkusen'],
   'united states': ['usa', 'us', 'america'], 'philadelphia 76ers': ['sixers', '76ers'], 'red bull': ['red bull racing'], 'soviet union': ['ussr'], 'west germany': ['germany'], 'nottingham forest': ['forest', 'nottm forest'], 'newcastle united': ['newcastle'], 'leeds united': ['leeds'], 'blackburn rovers': ['blackburn'], 'boston red sox': ['red sox'], 'chicago white sox': ['white sox'], 'toronto blue jays': ['blue jays', 'jays'], 'portland trail blazers': ['trail blazers', 'blazers'], 'toronto maple leafs': ['maple leafs', 'leafs'], 'detroit red wings': ['red wings'], 'columbus blue jackets': ['blue jackets'], 'vegas golden knights': ['golden knights'], 'real sociedad': ['sociedad'], 'benfica': ['sl benfica'],
 }
+const EVENT = / (grand prix|open|championships?|masters|classic|internationals?|invitational|tournament|indoors?|cup|finals|games)$/
 const COMMON = new Set('united city real san new los angeles york club athletic state old fc the of and saint st west north south east county town royal bay golden kansas tampa green las vegas jr sr ii iii iv'.split(' '))
 /** Every spelling that counts as naming this answer. */
 export function accepts(answer: string): string[] {
   const n = norm(answer), out = new Set([n]), w = n.split(' ')
   for (const x of NICK[n] ?? []) out.add(x)
+  // "Monaco Grand Prix" is Monaco and "Queen's Club Championships" is Queen's Club, but "prix" or "championships" alone names nothing
+  if (EVENT.test(n)) { const short = n.replace(EVENT, '').trim(); if (short.length > 1) { out.add(short); const y = /^(\d{4}) (.+)$/.exec(short); if (y) out.add(`${y[2]} ${y[1]}`) } return [...out] }
   if (w.length > 1) {
     const s = norm(surname(answer)); if (s.length > 1 && !COMMON.has(s)) out.add(s)
     const last = w.filter(x => !/^(jr|sr|ii|iii|iv)$/.test(x)).at(-1)!; if (last.length > 2 && !COMMON.has(last)) out.add(last)
+    for (const [i, x] of w.entries()) if (/^(?=.*\d)(?=.*[a-z])[a-z0-9]{3,}$/.test(x) && !/^\d/.test(w[i + 1] ?? '')) out.add(x) // a car's code
+    out.delete('hybrid')
     if (w.length > 2) out.add(w.filter(x => !/^(jr|sr|ii|iii|iv)$/.test(x)).slice(-2).join(' '))
     if (/ (united|city|town|rovers|wanderers|hotspur|athletic|albion|county)$/.test(n)) out.add(w.slice(0, -1).join(' '))
   }
