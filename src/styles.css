@@ -319,3 +319,8 @@ footer{display:flex;flex-wrap:wrap;gap:10px 26px;padding:34px var(--pad) 44px;fo
 /* The front page board */
 .unbeaten{background:linear-gradient(#1b2125,#0f1315);color:#fff;--ink:#fff;--wall:#14181b}.unbeaten .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px clamp(30px,6vw,110px);align-items:center;padding-top:clamp(48px,8vh,90px);padding-bottom:clamp(48px,8vh,90px)}.unbeaten .big2{color:#fff}.unbeaten .lead{margin:14px 0 22px;max-width:46ch}.unbeaten ul{gap:10px}.unbeaten li{margin:0}.unbeaten .fourth{margin:0 15px;background:linear-gradient(#0b0d0e,#050606)}.unbeaten .led svg{height:clamp(84px,13vw,190px)}.unbeaten .tape.lit{background:#ffb01f;color:#1a1200}
 @media (max-width:900px){.unbeaten .in{grid-template-columns:minmax(0,1fr)}.unbeaten .fourth{grid-row:1}}
+
+/* Records and awards on the team page */
+.shelfpick{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:14px;font-weight:650}.shelfpick select{flex:1 1 260px;max-width:560px;min-width:0;padding:11px 14px;font:inherit;color:var(--text);background:var(--paper);border:2px solid var(--text);border-radius:4px;text-overflow:ellipsis}.file h3.late{margin:34px 0 4px}
+.tplay,.erapick,.eras{min-width:0}
+.shelfset{margin-top:26px}.shelfset h3{margin:0 0 6px;font-size:22px}

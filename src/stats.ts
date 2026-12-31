@@ -19,7 +19,7 @@ export const eraStats = (s: Stats, e: Era): Stats => { if (!e.length) return s; 
 export const eraTeam = (t: Team, e: Era): Team => !e.length ? t : { ...t,
   boards: t.boards.map(b => b.what ? b : { ...b, rows: b.rows.filter(x => x.f && inEra(e, x.f, x.t || (x.t === 0 ? 2026 : x.f))) }).filter(b => b.rows.length > 4),
   honours: t.honours.map(h => { const i = (h.y ?? []).map((y, k) => inEra(e, y) ? k : -1).filter(k => k >= 0); return { ...h, c: i.length, y: i.map(k => h.y![k]), who: h.who && i.map(k => h.who![k]) } }).filter(h => h.c),
-  bosses: t.bosses?.filter(b => b.f && inEra(e, b.f, b.t === 0 ? 2026 : b.t ?? b.f)), captains: t.captains?.filter(b => b.f && inEra(e, b.f, b.t === 0 ? 2026 : b.t ?? b.f)), draft: t.draft?.filter(d => inEra(e, d.y)), finals: t.finals?.filter(f => inEra(e, f.y)), squad: inEra(e, 2025, 2026) ? t.squad : [] }
+  bosses: t.bosses?.filter(b => b.f && inEra(e, b.f, b.t === 0 ? 2026 : b.t ?? b.f)), captains: t.captains?.filter(b => b.f && inEra(e, b.f, b.t === 0 ? 2026 : b.t ?? b.f)), draft: t.draft?.filter(d => inEra(e, d.y)), lists: t.lists?.map(l => ({ ...l, rows: l.rows.filter(x => { const y = parseInt(l.kind === 'year' ? x.k! : x.x?.find(z => z[0] === 'Year')?.[1] ?? ''); return y ? inEra(e, y) : false }) })).filter(l => l.rows.length >= 4), finals: t.finals?.filter(f => inEra(e, f.y)), squad: inEra(e, 2025, 2026) ? t.squad : [] }
 /** The years a question is about, from its own words and its explanation. */
 export const spans = (q: Q): [number, number][] => {
   const s = `${q.q} ${q.o[q.a]}. ${q.why}`, out: [number, number][] = [], used = s.replace(/\b(1[89]\d\d|20[0-2]\d) (?:to|and) (1[89]\d\d|20[0-2]\d|now)\b/g, (_, a, b) => { out.push([+a, b === 'now' ? 2026 : +b]); return ' ' })

@@ -118,9 +118,11 @@ function Names(p: P) {
   if (!mine.length && !rest.length) return <TooFew id={t?.id ?? p.sp} sport={!t} />
   return <NameSheet {...p} all={mine.length ? mine : rest} />
 }
+/** The lists under a few plain headings, so forty of them can still be scanned. */
+const shelved = (all: NameList[]): [string, NameList[]][] => { const is = (x: NameList) => /^book:/.test(x.id) ? 'Records and awards' : /^(draft|late)/.test(x.id) ? 'The draft' : /^(y:|squad|bosses|retired|captains|wc|path)/.test(x.id) || all.length < 9 ? 'The team' : 'Players and seasons', m = new Map<string, NameList[]>(); for (const x of all) m.set(is(x), [...m.get(is(x)) ?? [], x]); return m.size > 1 ? [...m] : [['', all]] }
 function NameSheet({ t, sp, end, all }: P & { all: NameList[] }) {
   const [l, setL] = useState<NameList | null>(() => { const w = new URLSearchParams(location.hash.split('?')[1]).get('list'); return all.find(x => x.id === w) ?? null }), [clock, setClock] = useState(clockOn), s = useSave(), pre = `names:${t?.id ?? sp}:`
-  if (!l) return <section className="wide"><h2 className="q">Pick a list to fill in.</h2><ClockPick on={clock} set={setClock} /><ul className="lists">{all.map(x => <li key={x.id}><button onClick={() => setL(x)}><b>{x.t}</b><span>{plural(x.rows.length, 'answer')}{s.best[pre + x.id] != null && `, best ${s.best[pre + x.id]}%`}{s.best['t:' + pre + x.id] != null && `, fastest ${mmss(s.best['t:' + pre + x.id])}`}</span></button></li>)}</ul></section>
+  if (!l) return <section className="wide"><h2 className="q">Pick a list to fill in.</h2><ClockPick on={clock} set={setClock} />{shelved(all).map(([h, ls]) => <section key={h} className="shelfset">{h && <h3>{h}</h3>}<ul className="lists">{ls.map(x => <li key={x.id}><button onClick={() => setL(x)}><b>{x.t}</b><span>{plural(x.rows.length, 'answer')}{s.best[pre + x.id] != null && `, best ${s.best[pre + x.id]}%`}{s.best['t:' + pre + x.id] != null && `, fastest ${mmss(s.best['t:' + pre + x.id])}`}</span></button></li>)}</ul></section>)}</section>
   return <Fill l={l} id={pre + l.id} end={end} back={() => setL(null)} />
 }
 function Fill({ l, id, end, back }: { l: NameList; id: string; end: P['end']; back: () => void }) {

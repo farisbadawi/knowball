@@ -13,7 +13,7 @@ export type Fact = { q: string; a: string; o: string[]; w: string }
 export type Team = {
   id: string; name: string; short: string; sport: Sport; league: string; group: string; city: string; country: string; wiki: string; kind: 'team' | 'maker' | 'person'
   info?: { founded?: number; nick?: string[]; venue?: { name: string; cap?: number; op?: number; ll?: [number, number] } }
-  boards: Board[]; squad?: SquadP[]; honours: Honour[]; bosses?: Boss[]; bossTitle?: string; retired?: { no: string; n: string }[]; captains?: Boss[]
+  boards: Board[]; squad?: SquadP[]; honours: Honour[]; bosses?: Boss[]; bossTitle?: string; retired?: { no: string; n: string }[]; captains?: Boss[]; lists?: List[]
   draft?: { n: string; y: number; r: number; k: number; p?: string; col?: string; hof?: number }[]; seasons?: Season[]; finals?: { e: string; y: number; r: string; o: string; s: string }[]
   person?: Record<string, number>; born?: string; path?: { n: string; f: number; t: number; w: number }[]; firstWin?: [number, string, string?]
   record?: { p: number; w: number; d: number; l: number; first?: string[]; big?: [number, number, string, string]; wc?: string[]; wcrec?: number[] }
@@ -23,7 +23,8 @@ export type Team = {
 export const ARCADE = { s: 'stats', w: 'whose', c: 'curve', o: 'over', z: 'zero', b: 'bingo', y: 'spin', r: 'blind', h: 'hot', d: 'deep', f: 'fake', l: 'last', q: 'four', x: 'fifteen', v: 'draw', e: 'race', M: 'today', P: 'perfect', L: 'learn', S: 'story', T: 'timeline', A: 'pairs', N: 'names', H: 'higher', O: 'order', W: 'who', C: 'number', D: 'sudden' } as const
 export type Lite = { a?: string; id: string; n: string; s: string; sp: Sport; lg: string; g: string; c: string; cc: string; kd: string; kit: string[]; pc: number; ll?: [number, number]; v?: string; cap?: number; f?: number; gs?: [seasons: number, games: number, has: string]; sq?: 1 }
 export type ListRow = { k?: string; a: string; v?: number; x?: [string, string][] }
-export type List = { id: string; t: string; kind: 'year' | 'rank'; rows: ListRow[]; u?: string; src: string }
+/** rank: names in order of a number. year: a name for each year. book: a record or prize (k), who holds it (a) and the figure (x). */
+export type List = { id: string; t: string; kind: 'year' | 'rank' | 'book'; rows: ListRow[]; u?: string; src: string; won?: number }
 export type Career = { n: string; p?: string; c?: string; b?: number; q: number; path: [string, number, number, number | null, number | null][] }
 export type SportData = { lists: List[]; careers: Career[] }
 export type Index = { built: string; teams: Lite[]; packs: Record<string, [string, string, string, number][]> }

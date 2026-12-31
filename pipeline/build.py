@@ -1,7 +1,7 @@
 """Assemble every file the site reads. Run after sources.sh, facts.py and fetch.py. Handwritten questions live in facts.txt."""
 import collections, json, os, re, sys, time
 from concurrent.futures import ProcessPoolExecutor
-import wiki, tables as T, us, world, packs, nba as nbaros
+import wiki, tables as T, us, world, packs, nba as nbaros, deeper, books
 OUT = os.path.join(wiki.HERE, '..', 'public', 'data'); WD = json.load(open(os.path.join(wiki.CACHE, 'wikidata.json')))
 SPORT = {'football-clubs': 'football', 'football-nations': 'football', 'nba': 'basketball', 'nfl': 'american-football', 'mlb': 'baseball', 'nhl': 'hockey', 'f1': 'f1', 'tennis': 'tennis', 'cricket': 'cricket', 'rugby': 'rugby'}
 SHAPE = {'football-clubs': 'tee', 'football-nations': 'tee', 'nba': 'singlet', 'nfl': 'gridiron', 'mlb': 'button', 'nhl': 'sweater', 'f1': 'suit', 'tennis': 'polo', 'cricket': 'polo', 'rugby': 'rugby'}
@@ -85,7 +85,8 @@ def one(r):
     body = dict(id=r['id'], name=r['name'], short=r['short'], sport=SPORT[r['league']], league=r['league'], group=r['group'], city=r['city'], country=r['country'], wiki=r['wiki'], kind=d.pop('kind', 'team'))
     if r['league'] not in ('tennis',) and body['kind'] == 'team':
         info = dict(founded=founded(r), nick=nick(r), venue=venue(r)); body['info'] = {k: v for k, v in info.items() if v}
-    d['honours'] = tidy(d.get('honours', [])); body.update(d); body['story'] = story(r)
+    d['honours'] = tidy(d.get('honours', [])); body.update(d); body['story'] = deeper.story(r, story(r))
+    books.add(r, body)
     for k in ('bosses', 'captains'):
         if body.get(k): body[k] = [b for b in body[k] if '/' not in b['n'] and len(b['n']) > 3 and not re.search(r'committee|vacant|caretaker', b['n'], re.I) and (b.get('f') or 0) <= 2026 and (b.get('t') or 0) <= 2026 and (not b.get('t') or b['t'] >= (b.get('f') or 0))]
     for k in ('squad', 'bosses', 'retired', 'captains', 'draft', 'seasons'):
