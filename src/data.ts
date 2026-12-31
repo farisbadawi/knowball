@@ -19,7 +19,7 @@ export type Team = {
   record?: { p: number; w: number; d: number; l: number; first?: string[]; big?: [number, number, string, string]; wc?: string[]; wcrec?: number[] }
   story: { intro: string[]; chapters: { h: string; p: string[] }[] }; facts: Fact[]; src?: string[]
 }
-export type Lite = { id: string; n: string; s: string; sp: Sport; lg: string; g: string; c: string; cc: string; kd: string; kit: string[]; pc: number; ll?: [number, number]; v?: string; cap?: number; f?: number }
+export type Lite = { id: string; n: string; s: string; sp: Sport; lg: string; g: string; c: string; cc: string; kd: string; kit: string[]; pc: number; ll?: [number, number]; v?: string; cap?: number; f?: number; gs?: [seasons: number, games: number, has: string]; sq?: 1 }
 export type ListRow = { k?: string; a: string; v?: number; x?: [string, string][] }
 export type List = { id: string; t: string; kind: 'year' | 'rank'; rows: ListRow[]; u?: string; src: string }
 export type Career = { n: string; p?: string; c?: string; b?: number; q: number; path: [string, number, number, number | null, number | null][] }
@@ -82,6 +82,7 @@ export const terms = (b: Boss) => {
   return b.s.length > 3 ? `${b.s.length} spells, ${b.f} to ${b.t || 'now'}` : b.s.map(one).join(' and ')
 }
 export const span = (r: { f?: number; t?: number; d?: number }) => !r.f ? "" : r.d ? `debut ${r.f}` : r.t === 0 ? `since ${r.f}` : !r.t || r.t === r.f ? `in ${r.f}` : `${r.f} to ${r.t}`
-export const surname = (n: string) => { const w = n.replace(/ (Jr\.?|Sr\.?|II|III|IV)$/, '').split(' '); const i = w.findIndex((x, j) => j > 0 && /^(van|von|de|di|da|del|der|dos|la|le|mc|st\.?|ter|ten|el|al)$/i.test(x)); return (i > 0 ? w.slice(i) : w.slice(-1)).join(' ') }
+const WHOLE = new Set(['Carlos Alberto', 'Roberto Carlos', 'Zé Roberto', 'Júlio César', 'Djalma Santos', 'Nílton Santos', 'Thiago Silva', 'Son Heung-min', 'Park Ji-sung', 'Kim Min-jae'])
+export const surname = (n: string) => { if (WHOLE.has(n)) return n; const w = n.replace(/ (Jr\.?|Sr\.?|II|III|IV)$/, '').split(' '); const i = w.findIndex((x, j) => j > 0 && /^(van|von|de|di|da|del|der|dos|la|le|mc|st\.?|ter|ten|el|al)$/i.test(x)); return (i > 0 ? w.slice(i) : w.slice(-1)).join(' ') }
 /** The short name people chant: Arsenal, Lakers, Brazil. */
 export const nick = (t: Lite) => t.lg === 'football-clubs' || t.sp === 'f1' || /^(nt|cr|ru)-/.test(t.id) ? t.n.replace(/^(Republic of|AC|FC) /, '') : t.n.startsWith(t.c) ? t.n.slice(t.c.length).trim() || t.n : t.n.split(' ').at(-1)!

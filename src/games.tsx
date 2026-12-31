@@ -6,11 +6,14 @@ import { cheer, Crowd, groan, hasGL, hush, party, useShout, VIEWS } from './crow
 import type { Kit, Print } from './kit'
 import { clues, estimates, estScore, ladders, makeGrid, makeGroups, makeOrder, showV, type Grid, type Group, type Ladder } from './puzzles'
 import { ambiguous, bank, choose, hash, km, listBank, match, nameLists, nation, nearly, norm, pick, seeded, shuffle, spelled, sportLists, tell, type NameList, type Q } from './quiz'
+import { Trail, up, type Step } from './nav'
+import { LineupGame, mixQs, ScoreGame, useYears, WhenGame, yearQs } from './season'
+import { bookLists, seasonLists, type Book } from './seasons'
 import { calm, Live, Shirt, type LiveApi } from './shirt'
 import { finish, finishDaily, getSave, level, record, today, useSave } from './store'
 import { Booked, Cards, Fit, go, Guess, Link, plural, useTitle, useWall } from './ui'
 
-export type ModeId = 'quiz' | 'names' | 'sheet' | 'higher' | 'order' | 'who' | 'number' | 'sudden' | 'path' | 'mystery' | 'grid' | 'groups' | 'shirt' | 'map'
+export type ModeId = 'quiz' | 'names' | 'sheet' | 'higher' | 'order' | 'who' | 'number' | 'sudden' | 'path' | 'mystery' | 'grid' | 'groups' | 'shirt' | 'map' | 'seasons' | 'lineup' | 'score' | 'when'
 export const MODES: Record<ModeId, { n: string; d: string }> = {
   quiz: { n: 'Quick quiz', d: 'Ten questions. Every answer tells you why.' },
   names: { n: 'Name them all', d: 'A blank list, a clock and your memory.' },
@@ -26,10 +29,14 @@ export const MODES: Record<ModeId, { n: string; d: string }> = {
   groups: { n: 'Four squads', d: 'Sixteen players, four teams. Sort them out.' },
   shirt: { n: 'Whose shirt?', d: 'No badge. Just the colours.' },
   map: { n: 'Find the ground', d: 'Point to where they play.' },
+  seasons: { n: 'Season by season', d: 'Scores, scorers and line-ups from any year.' },
+  lineup: { n: 'Name the line-up', d: 'A real team sheet. Put a name on every shirt.' },
+  score: { n: 'What was the score?', d: 'Eight real games. Flip the board.' },
+  when: { n: 'Which season?', d: 'Clues from one year. Find it on the scarf.' },
 }
 export const teamModes = (t: Team, ix: Index): ModeId[] => {
-  const b = bank(t, ix.teams, seeded(1)).length, l = ladders(t), out: ModeId[] = []
-  if (b >= 4) out.push('quiz'); if (nameLists(t).length) out.push('names'); if ((t.squad ?? []).filter(p => p.no != null && p.no !== '').length >= 8) out.push('sheet')
+  const b = bank(t, ix.teams, seeded(1)).length, l = ladders(t), out: ModeId[] = [], g = ix.teams.find(x => x.id === t.id)?.gs
+  if (b >= 4) out.push('quiz'); if (g) { out.push('seasons'); if (g[2].includes('l')) out.push('lineup'); if (g[2].includes('n') && g[1] > 40) out.push('score'); if (g[0] > 7) out.push('when') } if (nameLists(t).length) out.push('names'); if ((t.squad ?? []).filter(p => p.no != null && p.no !== '').length >= 8) out.push('sheet')
   if (l.length) out.push('higher'); if (l.length && makeOrder(l, seeded(1))) out.push('order'); if (clues(t, seeded(1)).length >= 5) out.push('who'); if (l.length && estimates(l, t, seeded(1)).length >= 4) out.push('number'); if (b >= 25) out.push('sudden'); return out
 }
 export const sportModes = (sp: string, d: SportData, ix: Index): ModeId[] => {
@@ -37,9 +44,9 @@ export const sportModes = (sp: string, d: SportData, ix: Index): ModeId[] => {
   if (d.careers.length) out.push('path', 'grid', 'groups'); if (d.careers.some(c => c.p)) out.push('mystery'); if (ts.length >= 8) out.push('shirt'); if (d.lists.length) out.push('quiz', 'names'); if (l.length) out.push('higher', 'order', 'number'); if (ts.filter(t => t.ll).length >= 6) out.push('map'); if (d.lists.length > 1) out.push('sudden'); return out
 }
 
-type Miss = { q: string; a: string }
+export type Miss = { q: string; a: string }
 type Result = { score: number; of?: number; what: string; missed?: Miss[]; marks?: number[] }
-type P = { t?: Team; sp: Sport; sd?: SportData; ix: Index; live: RefObject<LiveApi | null>; end: (r: Result) => void; paint: (k: Kit | null) => void }
+export type P = { t?: Team; sp: Sport; sd?: SportData; ix: Index; live: RefObject<LiveApi | null>; end: (r: Result) => void; paint: (k: Kit | null) => void }
 
 const isNum = (s: string) => /^[\d.,]+$/.test(s)
 const printFor = (q: Q): Print => { const a = q.o[q.a]; return q.print ? { number: q.print.number ?? (isNum(a) && a.length < 5 ? a : undefined), name: q.print.name } : isNum(a) && a.length < 4 ? { number: a } : /^\d{4}$/.test(a) ? { number: a.slice(2) } : isNum(a) ? {} : { name: a.length < 13 ? a : surname(a) } }
@@ -67,8 +74,15 @@ export function Quiz({ qs, t, live, end, sudden, paint, kits }: { qs: Q[]; t?: T
 function useClock(sec: number, run: boolean, out: () => void) { const [left, set] = useState(sec), f = useRef(out); f.current = out; useEffect(() => { if (!run) return; const t0 = Date.now(), base = left, id = setInterval(() => { const l = Math.max(0, base - (Date.now() - t0) / 1000); set(l); if (l <= 0) { clearInterval(id); f.current() } }, 250); return () => clearInterval(id) }, [run]); return left }
 const mmss = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`
 
-function Names({ t, sd, sp, end }: P) {
-  const all = useMemo(() => t ? nameLists(t) : sportLists(sd!.lists), []), [l, setL] = useState<NameList | null>(() => { const w = new URLSearchParams(location.hash.split('?')[1]).get('list'); return all.find(x => x.id === w) ?? null }), s = useSave(), pre = `names:${t?.id ?? sp}:`
+/** The team's own lists, then one season's if the address asks for it, then year by year. */
+function Names(p: P) {
+  const { t, sd, ix } = p, lite = t && ix.teams.find(x => x.id === t.id), yr = new URLSearchParams(location.hash.split('?')[1]).has('y'), book = useLoad<Book>(lite?.gs ? 'g/' + lite.id : null), one = useYears(yr && lite?.gs ? lite.id : null, 1)
+  if (lite?.gs && (!book || yr && !one)) return <p className="lead">Getting the lists out.</p>
+  const b = book && book !== 'error' ? book : null, mine = one && lite ? one.ys.flatMap(x => seasonLists(lite, one.b, x.s, x.y)) : [], rest = [...(t ? nameLists(t) : sportLists(sd!.lists)), ...(b && lite ? bookLists(lite, b) : [])]
+  return <NameSheet {...p} all={mine.length ? mine : rest} />
+}
+function NameSheet({ t, sp, end, all }: P & { all: NameList[] }) {
+  const [l, setL] = useState<NameList | null>(() => { const w = new URLSearchParams(location.hash.split('?')[1]).get('list'); return all.find(x => x.id === w) ?? null }), s = useSave(), pre = `names:${t?.id ?? sp}:`
   if (!l) return <section className="wide"><h2 className="q">Pick a list to fill in.</h2><ul className="lists">{all.map(x => <li key={x.id}><button onClick={() => setL(x)}><b>{x.t}</b><span>{plural(x.rows.length, 'answer')}{s.best[pre + x.id] != null && `, best ${s.best[pre + x.id]}%`}</span></button></li>)}</ul></section>
   return <Fill l={l} id={pre + l.id} end={end} back={() => setL(null)} />
 }
@@ -220,33 +234,42 @@ export function Play({ mode, scope, id }: { mode: ModeId; scope: 't' | 's'; id: 
   const base = scope === 't' ? lite ? kitOf(lite.kit) : null : sportKit(sp), [kit, setKit] = useState<Kit | null>(null), [res, setRes] = useState<Result | null>(null), [round, setRound] = useState(0), live = useRef<LiveApi | null>(null), show = kit ?? base
   useWall(show); const name = scope === 't' ? lite?.n ?? '' : sportName(sp); useTitle(`${MODES[mode].n}, ${name}`)
   useEffect(() => { hush(); setKit(null); setRes(null) }, [mode, id, round])
+  const yr = new URLSearchParams(location.hash.split('?')[1]).get('y'), bk = useLoad<Book>(yr && scope === 't' ? 'g/' + id : null), lab = bk && bk !== 'error' ? bk.s.find(s => String(s.y) === yr)?.n ?? yr! : yr ?? '', home = scope === 't' ? `/t/${id}${yr ? '/' + yr : ''}` : `/s/${id}`, others = useMemo(() => !ix || ix === 'error' ? [] : (scope === 't' ? t ? teamModes(t as Team, ix) : [] : sd ? sportModes(id, sd, ix) : []).filter(m => m !== mode), [ix, t, sd, mode])
   if (ix === 'error' || t === 'error' || over) return <main className="wide"><h2 className="q">That did not load.</h2><p className="lead">Check your connection, then try again.</p><button className="go" onClick={() => location.reload()}>Try again</button></main>
   const ready = ix && (scope === 't' ? t && lite : sd); void dead
   const end = (r: Result) => { const key = `${mode}:${scope}:${id}`; if (mode !== 'names') finish(key, r.of ? Math.round(r.score / r.of * 100) : r.score); setRes(r); setKit(null); scrollTo(0, 0) }
-  const home = scope === 't' ? `/t/${id}` : `/s/${id}`
   const p: P = { t: t && scope === 't' ? t as Team : undefined, sp, sd: sd ?? undefined, ix: ix as Index, live, end, paint: setKit }
-  const side = ['quiz', 'sudden', 'who', 'number', 'order', 'shirt'].includes(mode)
-  return <><div className="crumb"><Link to={home}>{name || 'Back'}</Link><span>{MODES[mode].n}</span></div>
-    {!ready || !show ? <main className="wide"><p className="lead">Getting the kit out.</p></main> : res ? <Done res={res} kit={base!} mode={mode} again={() => { setRes(null); setRound(r => r + 1) }} home={home} name={name} /> :
+  const side = ['quiz', 'sudden', 'who', 'number', 'order', 'shirt', 'seasons'].includes(mode)
+  return <><Trail steps={[...(scope === 't' && lite ? up(lite) : [[name || 'Back', `/s/${id}`] as Step]), ...(yr ? [[lab, home] as Step] : []), [MODES[mode].n]]} />
+    {!ready || !show ? <main className="wide"><p className="lead">Getting the kit out.</p></main> : res ? <Done res={res} kit={base!} mode={mode} again={() => { setRes(null); setRound(r => r + 1) }} home={home} name={name} next={shuffle(others).slice(0, 3).map(m => [m, `/play/${m}/${scope}/${id}${yr && ['seasons', 'lineup', 'score', 'names'].includes(m) ? '?y=' + yr : ''}`])} /> :
       <main key={mode + id + round} className={side ? 'play' : 'play full'}>{side && <div className="stage"><Live kit={show} api={live} /></div>}<div className="act"><Body mode={mode} p={p} /></div></main>}{ready && show && !res && <Strip kit={show} word={lite ? lite.kd === 'person' ? surname(lite.n) : nick(lite) : sportName(sp)} />}</>
 }
 /** The front rows, under every game. They hold up your name for a run of right answers. */
 function Strip({ kit, word }: { kit: Kit; word: string }) { const s = useShout(); return hasGL() ? <Crowd kit={kit} word={s.word ?? word} up={s.up} view={VIEWS.strip} className="strip" at={[.7, .5]} /> : null }
+/** Questions about the team and questions about single seasons, shuffled together. */
+function Mixed({ p, mode }: { p: P; mode: 'quiz' | 'sudden' | 'seasons' }) {
+  const lite = p.ix.teams.find(x => x.id === p.t!.id)!, got = useYears(lite.id, mode === 'sudden' ? 8 : mode === 'seasons' ? 5 : 3), qs = useMemo(() => {
+    if (!got) return null; const s = yearQs(lite, got); if (mode === 'seasons') return mixQs(s, 10); const n = mode === 'quiz' ? 5 : 40, a = choose(bank(p.t!, p.ix.teams), mode === 'quiz' ? 10 : 80, level), b = mixQs(s, n); return b.length < n ? shuffle([...a.slice(0, 2 * n - b.length), ...b]) : shuffle([...a.slice(0, n), ...b])
+  }, [got])
+  return !qs ? <p className="lead">Getting the team sheets out.</p> : <Quiz t={p.t} qs={qs} live={p.live} end={p.end} paint={p.paint} sudden={mode === 'sudden'} />
+}
 function Body({ mode, p }: { mode: ModeId; p: P }) {
+  const lite = p.t && p.ix.teams.find(x => x.id === p.t!.id), deep = !!lite?.gs && (mode === 'quiz' || mode === 'sudden' || mode === 'seasons')
   const made = useMemo(() => {
     if (mode === 'shirt') return shirtQs(p.ix.teams.filter(x => x.sp === p.sp), 10)
-    if (mode !== 'quiz' && mode !== 'sudden') return null
+    if (deep || mode !== 'quiz' && mode !== 'sudden') return null
     const b = p.t ? bank(p.t, p.ix.teams) : listBank(p.sp, p.sd!.lists); return choose(b, mode === 'quiz' ? 10 : 80, level).map(q => ({ q, kit: undefined }))
   }, [])
+  if (deep) return <Mixed p={p} mode={mode as 'quiz'} />
   if (made) return <Quiz t={p.t} qs={made.map(x => x.q)} kits={made.map(x => x.kit)} live={p.live} end={p.end} paint={p.paint} sudden={mode === 'sudden'} />
-  const G = { names: Names, sheet: SheetGame, higher: Higher, order: Order, who: Who, number: Closest, path: Path, mystery: Mystery, grid: GridGame, groups: Groups, map: MapGame }[mode as 'names']; return <G {...p} />
+  const G = { names: Names, sheet: SheetGame, higher: Higher, order: Order, who: Who, number: Closest, path: Path, mystery: Mystery, grid: GridGame, groups: Groups, map: MapGame, lineup: LineupGame, score: ScoreGame, when: WhenGame }[mode as 'names']; return <G {...p} />
 }
 
 /** Count up to a number, slowing down at the end. */
 export function useCount(to: number, ms = 900) { const [n, set] = useState(calm() ? to : 0); useEffect(() => { if (calm()) return set(to); let raf = 0; const t0 = performance.now(), f = (t: number) => { const k = Math.min(1, Math.max(0, t - t0) / ms); set(Math.round(to * (1 - (1 - k) ** 3))); if (k < 1) raf = requestAnimationFrame(f) }; raf = requestAnimationFrame(f); return () => cancelAnimationFrame(raf) }, [to]); return n }
 
 const focus = (e: HTMLElement | null) => e?.focus({ preventScroll: true })
-export function Done({ res, kit, mode, again, home, name, share }: { res: Result; kit: Kit; mode?: ModeId; again?: () => void; home: string; name: string; share?: string }) {
+export function Done({ res, kit, mode, again, home, name, share, next }: { next?: [ModeId, string][];  res: Result; kit: Kit; mode?: ModeId; again?: () => void; home: string; name: string; share?: string }) {
   const s = useSave(), pc = res.of ? res.score / res.of : Math.min(1, res.score / 15), [copied, setCopied] = useState(false), line = pc >= .9 ? 'You know ball.' : pc >= .65 ? 'Good. A few gaps left.' : pc >= .35 ? 'You have seen the highlights.' : 'Plenty left to learn.', live = useRef<LiveApi>(null)
   const text = share ?? `${name}, ${mode ? MODES[mode].n.toLowerCase() : ''}: ${res.score}${res.of ? ` of ${res.of}` : ''} on Knowball`
   const said = res.of ? `${res.score} of ${res.of}` : String(res.score), shown = useCount(res.score)
@@ -255,6 +278,7 @@ export function Done({ res, kit, mode, again, home, name, share }: { res: Result
   return <main className="done">{hasGL() && <Crowd kit={kit} word={said} up={Math.max(.12, Math.min(1, pc + .04))} view={VIEWS.score} className="full" at={[.5, .1]} />}<div className="play"><div className="stage"><Live kit={kit} api={live} turned print={{ name: s.name || 'You', number: res.score }} /></div>
     <div className="act"><h1 className="disp verdict">{line}</h1><p className="score"><b>{shown}</b>{res.of ? ` of ${res.of}` : ''} {res.what}</p>
       <p className="row">{again && <button className="go" ref={focus} onClick={again}>Play again</button>}<Link to={home} className="tape btn">{again ? `More on ${name}` : 'Keep playing'}</Link><button className="plain" onClick={send}>{copied ? 'Copied' : 'Share'}</button></p>
+      {!!next?.length && <section className="upnext"><h2 className="lab">Play next</h2><ul>{next.map(([m, to]) => <li key={m}><Link to={to} className="way"><b>{MODES[m].n}</b><span>{MODES[m].d}</span></Link></li>)}</ul></section>}
       {!!res.missed?.length && <section className="missed"><h2>Learn these</h2><dl>{res.missed.map((m, i) => <div key={i}><dt>{m.q}</dt><dd>{m.a}</dd></div>)}</dl></section>}</div></div></main>
 }
 
@@ -269,7 +293,7 @@ export function Daily() {
   const show = kit ?? (set ? set[0].kit : sportKit('football')); useWall(show); useEffect(hush, [])
   const marks = res?.marks ?? had, day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }), share = marks ? `Knowball, ${day}: ${marks.filter(Boolean).length} of ${marks.length}\n${marks.map(m => m ? '🟩' : '🟥').join('')}` : ''
   if (marks) return <Done res={res ?? { score: marks.filter(Boolean).length, of: marks.length, what: 'right today. New questions at midnight.' }} kit={show} home="/" name="Daily" share={share} />
-  return <><div className="crumb"><Link to="/">Home</Link><span>Daily, {day}</span></div>{!set ? <main className="wide"><p className="lead">Setting today's questions.</p></main> : <main className="play"><div className="stage"><Live kit={show} api={live} /></div><div className="act"><Quiz qs={set.map(x => x.q)} kits={set.map(x => x.kit)} live={live} paint={setKit} end={r => { finishDaily(d, r.marks!); setRes({ ...r, what: 'right today. New questions at midnight.' }) }} /></div></main>}{set && <Strip kit={show} word="Knowball" />}</>
+  return <><Trail steps={[['Home', '/'], [`Daily, ${day}`]]} />{!set ? <main className="wide"><p className="lead">Setting today's questions.</p></main> : <main className="play"><div className="stage"><Live kit={show} api={live} /></div><div className="act"><Quiz qs={set.map(x => x.q)} kits={set.map(x => x.kit)} live={live} paint={setKit} end={r => { finishDaily(d, r.marks!); setRes({ ...r, what: 'right today. New questions at midnight.' }) }} /></div></main>}{set && <Strip kit={show} word="Knowball" />}</>
 }
 export function Review() {
   const first = useMemo(() => getSave().missed.slice(0, 12), []), ix = useLoad<Index>('index'), [kit, setKit] = useState<Kit | null>(null), [res, setRes] = useState<Result | null>(null), live = useRef<LiveApi | null>(null), kits = first.map(q => q.sp ? sportKit(q.sp) : ix && ix !== 'error' && q.tid ? kitOf(ix.teams.find(t => t.id === q.tid)?.kit ?? SPORTS[0].kit) : sportKit('football')), show = kit ?? kits[0] ?? sportKit('football'); useWall(show); useTitle('Your mistakes')
@@ -277,6 +301,6 @@ export function Review() {
   if (!ix) return <main className="wide"><p className="lead">Getting the kit out.</p></main>
   if (res) return <Done res={res} kit={show} home="/you" name="your mistakes" />
   if (!first.length) return <main className="wide"><h2 className="q">No mistakes to fix.</h2><p className="lead">When you get a question wrong it waits here until you get it right.</p><button className="go" onClick={() => go('/')}>Find a team</button></main>
-  return <><div className="crumb"><Link to="/you">You</Link><span>Fix your mistakes</span></div><main className="play"><div className="stage"><Live kit={show} api={live} /></div><div className="act"><Quiz qs={first} kits={kits} live={live} paint={setKit} end={end} /></div></main><Strip kit={show} word="Knowball" /></>
+  return <><Trail steps={[['You', '/you'], ['Fix your mistakes']]} /><main className="play"><div className="stage"><Live kit={show} api={live} /></div><div className="act"><Quiz qs={first} kits={kits} live={live} paint={setKit} end={end} /></div></main><Strip kit={show} word="Knowball" /></>
 }
 export type { ReactNode }

@@ -24,5 +24,5 @@ export const finishDaily = (d: string, marks: number[]) => put({ ...save, daily:
 export const setName = (name: string) => put({ ...save, name: name.slice(0, 14) })
 export const setLast = (last: string) => { if (save.last !== last) put({ ...save, last }) }
 export const wipe = () => put(blank())
-export const known = (s: Save, prefix: string) => { let n = 0; for (const k in s.facts) if (k.startsWith(prefix + ':') && s.facts[k][0] > 0) n++; return n }
+export const known = (s: Save, prefix: string) => { let n = 0; for (const k in s.facts) if (k.startsWith(prefix + ':') && !k.startsWith(prefix + ':g:') && s.facts[k][0] > 0) n++; return n }
 export const streak = (s: Save) => { let n = 0, d = new Date(); if (s.days.at(-1) !== today(d)) d = new Date(+d - DAY); for (let i = s.days.length - 1; i >= 0 && s.days[i] === today(d); i--) { n++; d = new Date(+d - DAY) } return n }

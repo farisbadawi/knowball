@@ -1,10 +1,9 @@
 import { flushSync } from 'react-dom'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { kitOf, loadIndex, loadPlayers, sportName, themeFor, useLoad, type Index, type Lite } from './data'
+import { kitOf, loadIndex, loadPlayers, SPORTS, sportKit, sportName, themeFor, useLoad, type Index, type Lite } from './data'
 import type { Kit } from './kit'
 import { norm } from './quiz'
 import { Shirt } from './shirt'
-import { streak, useSave } from './store'
 
 export const go = (h: string) => { location.hash = h }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -50,34 +49,34 @@ export const Cards = ({ n, max = 2 }: { n: number; max?: number }) => <span clas
 /** A card held up for a moment after a mistake. */
 export function Booked({ show, red }: { show: number; red?: boolean }) { return show ? <div key={show} className={'booked' + (red ? ' red' : '')} aria-hidden /> : null }
 
-export function Top({ onSearch, back }: { onSearch: () => void; back?: ReactNode }) {
-  const s = useSave(), n = streak(s)
-  return <header className="top">
-    <Link to="/" className="logo" aria-label="Knowball, home">Knowball</Link>
-    {back}
-    <nav><button className="find" onClick={onSearch}><Glass />Search teams and players</button><Link to="/daily">Daily</Link><Link to="/you">{s.name || 'You'}{n > 1 && <b className="run" title={`${n} days in a row`}>{n}</b>}</Link></nav>
-  </header>
-}
 const Glass = () => <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M13 13l5 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
 
 // What people type when they do not type the full name.
 const ALSO: Record<string, string> = { 'manchester-united': 'utd', 'manchester-city': 'mcfc', 'tottenham-hotspur': 'spurs', tottenham: 'spurs', arsenal: 'gunners', juventus: 'juve', 'bayern-munich': 'fcb', 'borussia-dortmund': 'bvb', 'inter-milan': 'internazionale', wolves: 'wolverhampton', 'new-england-patriots': 'pats', 'san-francisco-49ers': 'niners', 'montreal-canadiens': 'habs', 'oakland-athletics': 'as', athletics: 'oakland', 'nt-united-states': 'usa usmnt', 'nt-netherlands': 'holland', 'nt-turkiye': 'turkey', 'nt-south-korea': 'korea', 'ru-new-zealand': 'all blacks', 'ru-south-africa': 'springboks', 'ru-australia': 'wallabies' }
-export function Search({ close }: { close: () => void }) {
+/** Every team, two taps away: pick a sport, then a shirt. */
+export function Browse({ ix, open, only }: { ix: Index; open: (to: string) => void; only?: (t: Lite) => boolean }) {
+  const [sp, setSp] = useState(() => { const [, a, b, c, d] = location.hash.slice(1).split(/[/?]/), id = a === 't' ? b : a === 'play' && c === 't' ? d : '', s = a === 's' ? b : a === 'play' && c === 's' ? d : ix.teams.find(t => t.id === id)?.sp; return s && SPORTS.some(x => x.id === s) ? s : 'football' })
+  const groups = useMemo(() => { const m = new Map<string, Lite[]>(); for (const t of ix.teams.filter(t => t.sp === sp && (!only || only(t)))) { const k = league(t); m.set(k, [...m.get(k) ?? [], t]) } return [...m] }, [ix, sp]), sports = SPORTS.filter(s => !only || ix.teams.some(t => t.sp === s.id && only(t)))
+  return <div className="browse"><div className="sps" role="tablist" aria-label="Sports">{sports.map(s => <button key={s.id} role="tab" aria-selected={s.id === sp} onClick={() => setSp(s.id)}><Shirt kit={sportKit(s.id)} w={38} /><span>{s.n}</span></button>)}</div>
+    <div className="lgs" key={sp}>{!only && <p><button className="inline" onClick={() => open(`/s/${sp}`)}>Everything in {sportName(sp).toLowerCase().replace('formula', 'Formula').replace('ufc', 'UFC')}</button></p>}{groups.map(([g, l]) => <section key={g}><h3>{g}</h3><ul>{l.map(t => <li key={t.id}><button onClick={() => open('/t/' + t.id)}><Shirt kit={kitOf(t.kit)} w={40} /><span>{t.n}</span></button></li>)}</ul></section>)}</div></div>
+}
+export const league = (t: Lite) => ['nba', 'nfl', 'mlb', 'nhl'].includes(t.lg) ? `${t.lg.toUpperCase()} ${t.g.replace(/^(NBA|NFL|MLB|NHL) /, '')}` : t.lg === 'football-nations' ? `National teams, ${t.g}` : t.g
+export function Search({ close, browse }: { close: () => void; browse?: boolean }) {
   const [q, setQ] = useState(''), [at, setAt] = useState(0), ix = useLoad<Index>('index'), pl = useLoad<[string, ...number[]][]>('players'), box = useRef<HTMLInputElement>(null)
-  useEffect(() => { loadIndex(); loadPlayers().catch(() => {}); box.current?.focus(); const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; addEventListener('hashchange', close); return () => { document.body.style.overflow = o; removeEventListener('hashchange', close) } }, [])
+  useEffect(() => { loadIndex(); loadPlayers().catch(() => {}); if (!browse || matchMedia('(hover: hover)').matches) box.current?.focus(); const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; addEventListener('hashchange', close); return () => { document.body.style.overflow = o; removeEventListener('hashchange', close) } }, [])
   const keys = useMemo(() => pl && pl !== 'error' ? pl.map(p => ' ' + norm(p[0])) : [], [pl])
   const hits = useMemo(() => {
     if (!ix || ix === 'error') return []; const g = norm(q), out: { to: string; n: string; d: string; t: Lite }[] = []
-    if (!g) return ['arsenal', 'los-angeles-lakers', 'nt-brazil', 'kansas-city-chiefs', 'f1-ferrari', 'serena-williams'].map(id => ix.teams.find(t => t.id === id)!).filter(Boolean).map(t => ({ to: '/t/' + t.id, n: t.n, d: where(t), t }))
+    if (!g) return []
     const ws = g.split(' '), fits = (k: string) => ws.every(w => k.includes(' ' + w)), rank = (n: string) => n === g ? -1 : n.startsWith(g) ? 0 : n.includes(' ' + g) ? 1 : 2
     for (const t of ix.teams.filter(t => fits(' ' + norm(t.n + ' ' + t.s + ' ' + (ALSO[t.id] ?? ''))) || norm(t.c).startsWith(g)).sort((a, b) => rank(norm(a.n)) - rank(norm(b.n))).slice(0, 6)) out.push({ to: '/t/' + t.id, n: t.n, d: where(t), t })
     if (pl && pl !== 'error' && g.length > 1) for (const i of [...keys.keys()].filter(i => fits(keys[i])).sort((a, b) => +(keys[b] === ' ' + g) - +(keys[a] === ' ' + g)).slice(0, 14)) if (out.length < 14) { const [n, ...ts] = pl[i], t = ix.teams[ts[0]]; if (t && !out.some(o => o.n === n)) out.push({ to: '/p/' + encodeURIComponent(n), n, d: ts.slice(0, 3).map(j => ix.teams[j].n).join(', ') + (ts.length > 3 ? ` and ${ts.length - 3} more` : ''), t }) }
     return out
   }, [q, ix, pl, keys])
   useEffect(() => setAt(0), [q]); const open = (h: { to: string }) => { close(); go(h.to) }
-  return <div className="search" role="dialog" aria-label="Search" onClick={e => e.target === e.currentTarget && close()} onKeyDown={e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowDown') { e.preventDefault(); setAt(a => Math.min(hits.length - 1, a + 1)) } if (e.key === 'ArrowUp') { e.preventDefault(); setAt(a => Math.max(0, a - 1)) } if (e.key === 'Enter' && hits[at]) open(hits[at]) }}>
-    <div className="sbox"><div className="sin"><Glass /><input ref={box} value={q} onChange={e => setQ(e.target.value)} placeholder="Any team or player" aria-label="Search any team or player" autoComplete="off" spellCheck={false} /><button onClick={close}>Close</button></div>
-      <ul>{hits.map((h, i) => <li key={h.to}><button className={i === at ? 'on' : ''} onMouseEnter={() => setAt(i)} onClick={() => open(h)}><Shirt kit={kitOf(h.t.kit)} w={44} back={h.to.startsWith('/p/')} /><span><b>{h.n}</b><small>{h.d}</small></span></button></li>)}</ul>
+  return <div className="search" role="dialog" aria-modal="true" aria-label={browse ? "All teams" : "Search"} onClick={e => e.target === e.currentTarget && close()} onKeyDown={e => { if (e.key === 'Escape') close(); if (e.key === 'ArrowDown') { e.preventDefault(); setAt(a => Math.min(hits.length - 1, a + 1)) } if (e.key === 'ArrowUp') { e.preventDefault(); setAt(a => Math.max(0, a - 1)) } if (e.key === 'Enter' && hits[at]) open(hits[at]) }}>
+    <div className={'sbox' + (q ? '' : ' roomy')}><div className="sin"><Glass /><input ref={box} value={q} onChange={e => setQ(e.target.value)} placeholder="Any team or player" aria-label="Search any team or player" autoComplete="off" spellCheck={false} /><button onClick={close}>Close</button></div>
+      {!q && ix && ix !== 'error' && <Browse ix={ix} open={to => { close(); go(to) }} />}<ul className="hits">{hits.map((h, i) => <li key={h.to}><button className={i === at ? 'on' : ''} onMouseEnter={() => setAt(i)} onClick={() => open(h)}><Shirt kit={kitOf(h.t.kit)} w={44} back={h.to.startsWith('/p/')} /><span><b>{h.n}</b><small>{h.d}</small></span></button></li>)}</ul>
       {q && !hits.length && <p className="none">{pl ? 'Nobody by that name here yet. Try a surname or a city.' : 'Loading players.'}</p>}</div>
   </div>
 }
