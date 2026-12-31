@@ -50,7 +50,7 @@ def slams(r):
         for path, cap, rows in W.grids(B.prep(x)):
             if re.search(r'doubles', ' '.join(path[-1:] + [cap]), re.I): continue
             for q, (c0, _) in enumerate(rows[:4]):
-                ys = {i: int(m[0]) for i, c in enumerate(c0) for m in [re.fullmatch(B.YR, B.f(c)[:4]) if len(B.f(c)) in (4, 7) else None] if m}
+                ys = {i: int(m[0]) for i, c in enumerate(c0) for z in [re.sub(r"^['’](\d\d)$", r'19\1', B.f(c))] for m in [re.fullmatch(B.YR, z[:4]) if len(z) in (4, 7) else None] if m}
                 if len(ys) > 4: break
             else: continue
             got = {}
