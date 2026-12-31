@@ -227,7 +227,7 @@ def nfl(r):
         if g['game_type'] != 'REG' or g['home_score'] in ('', 'NA'): continue
         for me, you, tm in ((g['home_score'], g['away_score'], g['home_team']), (g['away_score'], g['home_score'], g['away_team'])):
             if NFLA.get(tm, tm) == a: s = seas.setdefault(g['season'], [0, 0, 0]); s[0 if float(me) > float(you) else 1 if float(me) < float(you) else 2] += 1
-    return dict(boards=boards, draft=sorted(dr, key=lambda d: d['y']), honours=[{'n': 'Super Bowl', 'y': [y for y in sb if (r['id'], y) not in LOST], 'note': 'season'}, {'n': 'League championships before the Super Bowl', 'y': sorted({y for y in lc if y not in sb and y < 1970} | {y for i, y in LOST if i == r['id']})}, {'n': 'Conference titles', 'y': cc}], squad=squad, bosses=coaches(r['id']), bossTitle='Head coaches', retired=nflret(wt), seasons=[dict(y=k, w=v[0], l=v[1], d=v[2]) for k, v in sorted(seas.items())], src=['nflverse'])
+    return dict(boards=boards, draft=sorted(dr, key=lambda d: d['y']), honours=[{'n': 'Super Bowl', 'y': [y for y in sb if (r['id'], y) not in LOST], 'note': 'season'}, {'n': 'League championships before the Super Bowl', 'y': sorted({y for y in lc if y not in sb and y < 1970} | {y for i, y in LOST if i == r['id']})}, {'n': 'Conference title', 'y': cc}], squad=squad, bosses=coaches(r['id']), bossTitle='Head coaches', retired=nflret(wt), seasons=[dict(y=k, w=v[0], l=v[1], d=v[2]) for k, v in sorted(seas.items())], src=['nflverse'])
 def nflret(wt):
     out = {}
     for m in re.finditer(r'\n\|-?[^\n]*\n(?:[!|][^\n|]*\|)?\s*[!|]?\s*(?:[^\n|]*\|)?\s*\'*(\d{1,2})\'*\s*(?:\n\||\|\|)\s*(?:[^\n|]*\|)?\s*(?:\{\{sortname\|([^|}]+)\|([^|}]+)[^}]*\}\}|\'*\[\[([^|\]]+)(?:\|([^\]]+))?\]\])', wt[wt.lower().find('retired numbers'):][:9000]):
@@ -253,7 +253,7 @@ def nba(r):
         for k, rs in nbaros.leaders(text).items():
             nm, un = {'pts': ('Points', 'points'), 'reb': ('Rebounds', 'rebounds'), 'ast': ('Assists', 'assists'), 'gp': ('Games', 'games')}[k]
             boards.append({'id': 'top-' + k, 'n': 'All-time ' + un, 'cols': [C(k, nm, un)], 'rows': [mk(by[n], [v]) if n in by else row(n, None, None, None, None, [v]) for n, v in rs]})
-    return dict(boards=boards, squad=squad, honours=[*nbatitles(r['id'], yrs(infobox(wt, 'league_champs'))), {'n': 'Conference titles', 'y': yrs(infobox(wt, 'conf_champs'))}], bosses=coaches(r['id']), bossTitle='Head coaches', retired=retired(infobox(wt, 'ret_nums')), src=['Wikipedia'])
+    return dict(boards=boards, squad=squad, honours=[*nbatitles(r['id'], yrs(infobox(wt, 'league_champs'))), {'n': 'Conference title', 'y': yrs(infobox(wt, 'conf_champs'))}], bosses=coaches(r['id']), bossTitle='Head coaches', retired=retired(infobox(wt, 'ret_nums')), src=['Wikipedia'])
 
 # ------------------------------------------------------------------ Formula 1
 _f1 = {}

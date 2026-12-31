@@ -426,7 +426,36 @@ def club(r, S):
     stats['finals'] = attach(n, S); return stats
 @functools.lru_cache(None)
 def pages(): return json.load(open(P, encoding='utf8')) if os.path.exists(P) else {}
-def nba(r, S): pass
+def nba(r, S):
+    """Player numbers before the box scores begin. Articles give either season totals or averages per game, and the two are never converted into each other."""
+    n = collections.Counter()
+    for t in pages().get(r['id'], []):
+        y, p = yearof(t), wiki.path('wt', t); s = S.get(y)
+        if s is None or s.st or not os.path.exists(p): continue
+        got = {}
+        for path, cap, rows in grids(plain('\n' + open(p, encoding='utf8').read())):
+            h = next((k for k, (r_, _) in enumerate(rows[:4]) if any(re.fullmatch(r'PPG|PTS|Points|Pts\.?|P/G', txt(c), re.I) for c in r_)), None)
+            if h is None: continue
+            hd = [re.sub(r'\W', '', txt(c)).upper() for c in rows[h][0]]; f = lambda *w: next((hd.index(x) for x in w if x in hd), None)
+            nm, gp = f('PLAYER', 'NAME', 'PLAYERS'), f('GP', 'G', 'GAMES', 'GAMESPLAYED'); avg = f('PPG', 'PG'); tot = f('PTS', 'POINTS', 'TOTALPOINTS')
+            if nm is None or gp is None: continue
+            c = 'Playoffs' if re.search(r'playoff|post-?season|finals', ' '.join(path[-2:] + [cap] + [txt(x) for q in rows[:h] for x in q[0]]), re.I) else 'Regular season'; T_ = {}
+            cols = [f('RPG', 'REBG'), f('APG', 'ASTG')] if avg is not None else [f('REB', 'TRB', 'REBOUNDS', 'TOTALREBOUNDS'), f('AST', 'ASSISTS')]
+            val = lambda q, k: (lambda m: float(m[0].replace(',', '')) if m else None)(re.search(r'\d[\d,]*\.?\d*|\.\d+', txt(q[k]))) if k is not None and k < len(q) else None
+            for q, _ in rows[h + 1:]:
+                who = re.sub(r'\s*\(.*?\)|[*\u2020\u2021^#+]+', '', txt(q[nm])).strip(' ,.') if len(q) > max(nm, gp) else ''
+                if ',' in who: who = ' '.join(x.strip() for x in who.split(',')[::-1])
+                g, a = val(q, gp), val(q, avg if avg is not None else tot)
+                if not isname(who) or len(who.split()) < 2 or not g or g > 110 or a is None: continue
+                extra = [val(q, k) for k in cols]; T_[who] = [int(g)] + ([None] * 6 + [round(a, 1)] + [None if v is None else round(v, 1) for v in extra] if avg is not None else [int(a)] + [None if v is None else int(v) for v in extra])
+            if len(T_) >= 7 and c not in got: got[c] = (T_, avg is not None)
+        for c, (T_, av) in got.items():
+            gs = [g for g in s.g if (s.c[g[1]] == 'Playoffs') == (c == 'Playoffs') and isinstance(g[5], int)]; team = sum(g[5] for g in gs); mine = sum((v[7] * v[0] if av else v[1]) for v in T_.values())
+            if not team or not .93 < mine / team < 1.04: n['dropped'] += 1; continue      # the players' points must add up to the team's
+            cc = next((x for x in s.c if (x == 'Playoffs') == (c == 'Playoffs')), c); q = s.st.setdefault(s.at(s.c, cc), {}); n['tables'] += 1
+            for who, v in T_.items(): q[s.who('w:' + T.key(who), who)] = v
+            if av: s.rate = True
+    return n
 def read(t):
     p = wiki.path('wt', t); return plain('\n' + open(p, encoding='utf8').read()) if os.path.exists(p) else ''
 def yearof(t): m = re.search(r'(\d{4})', t); return int(m[1])

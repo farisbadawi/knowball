@@ -30,13 +30,14 @@ def rugby():
     for i in y(1996, 2027): out += ['%d %s %s' % (i, a, b) for a in ('mid-year', 'end-of-year', 'July', 'Autumn') for b in ('rugby union internationals', 'rugby union tests', 'rugby union internationals series')] + ['%d Autumn Nations Series' % i, '%d Summer Nations Series' % i]
     return out
 if __name__ == '__main__':
+    ALT = {'besiktas': 'Beşiktaş J.K.', 'boca-juniors': 'Club Atlético Boca Juniors', 'al-nassr': 'Al-Nassr FC'}      # categories that are not named after the article
     if 'rugby' in sys.argv:
         ok = wiki.exists(rugby()); json.dump(sorted(ok), open(os.path.join(wiki.CACHE, 'rugby_pages.json'), 'w'), ensure_ascii=False); print('rugby pages', len(ok)); wiki.wikitext(sorted(ok)); print('DONE'); sys.exit()
     have = json.load(open(P)) if os.path.exists(P) else {}
     for r in wiki.registry():
-        if r['league'] not in ('football-clubs', 'nba', 'nfl') or r['id'] in have: continue
+        if r['league'] not in ('football-clubs', 'nba', 'nfl') or have.get(r['id']): continue
         got = []
-        for c in dict.fromkeys((r['wiki'] + ' seasons', r['name'] + ' seasons', r['wiki'].split(' (')[0] + ' (football) seasons')):
+        for c in dict.fromkeys((ALT.get(r['id'], r['wiki']) + ' seasons', r['name'] + ' seasons', r['wiki'].split(' (')[0] + ' (football) seasons')):
             got = [t for t in members(c) if re.search(r'\d{4}.*season', t) and not re.search(r'Femen|Women|Ladies|reserve|under-|academy|Castilla|II ', t)]
             if len(got) > 3: break
         have[r['id']] = got; json.dump(have, open(P, 'w'), ensure_ascii=False); print(r['id'], len(got), flush=True)

@@ -72,7 +72,7 @@ export function useLoad<T>(path: string | null): T | null | 'error' {
 /** "the Boston Celtics" but "Arsenal". */
 export const the = (t: { name?: string; n?: string; league?: string; lg?: string }) => { const l = t.league ?? t.lg ?? '', n = t.name ?? t.n ?? ''; return ['nba', 'nfl', 'mlb', 'nhl'].includes(l) ? 'the ' + n : n }
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-export const fmt = (v: number, k?: string) => k === 'avg' ? v.toFixed(3).replace(/^0/, '') : k === 'era' ? v.toFixed(2) : v >= 10000 || (k && v >= 1000) ? v.toLocaleString('en-US') : String(v)
+export const fmt = (v: number, k?: string) => k === 'avg' ? v.toFixed(3).replace(/^0/, '') : k === 'era' ? v.toFixed(2) : k?.endsWith('pg') ? v.toFixed(1) : v >= 10000 || (k && v >= 1000) ? v.toLocaleString('en-US') : String(v)
 /** Years in charge. Someone who came back has each spell listed, because "1994 to 2010" would be untrue. */
 export const terms = (b: Boss) => {
   const one = ([f, t]: [number, number]) => t === 0 ? `${f} to now` : t === f || !t ? String(f) : `${f} to ${t}`

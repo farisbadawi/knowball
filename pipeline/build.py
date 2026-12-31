@@ -19,6 +19,7 @@ def story(r):
         lv, h, top = s; inside = bool(WANT.search(top)) and not SKIP.search(top)
         if not inside or (lv > 2 and SKIP.search(h) and not re.search(r'\d{4}|era', h)): continue
         if broken or len(t) < 120: continue
+        h = re.sub(r'\[\[(?:[^|\]]*\|)?([^\]]*)\]\]', r'\1', h).strip(' :;,-\u2013')
         if cur is None or cur['h'] != h: cur = {'h': h, 'p': []}; out.append(cur)
         if len(cur['p']) < 3 and n < 16000: cur['p'].append(t if len(t) < 950 else ' '.join(cutto(T.sentences(t), 900))); n += len(cur['p'][-1])
     out = [c for c in out if c['p']]

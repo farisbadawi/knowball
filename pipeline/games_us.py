@@ -83,7 +83,7 @@ def nba(r):
             keep = s.st.pop(s.at(s.c, 'Regular season'), {})
             for i, (n, p, v) in tot.items():
                 if v[0]: s.stat('Regular season', s.who(i, n, BPOS.get(p, '')), v)
-    import wseasons; wseasons.nba(r, S); W = won(r['id'], back)
+    import wseasons; got = wseasons.nba(r, S); print(r['id'], dict(got), flush=True); W = won(r['id'], back)
     for y, s in S.items():
         series(s); series(s, 'ABA playoffs')
         l = sorted((g for g in s.g if s.c[g[1]] == 'Playoffs'), key=lambda g: g[0])
@@ -93,7 +93,7 @@ def nba(r):
     ex = {y: {'won': W[y]} for y in S if W.get(y)}
     for y in S:
         if y < 1993 and any(c.startswith('ABA') for c in S[y].c): ex.setdefault(y, {})['lg'] = 'ABA'
-    return write(r['id'], 'basketball', [C('gp', 'Games', 'games'), C('pts', 'Points', 'points'), C('reb', 'Rebounds', 'rebounds'), C('ast', 'Assists', 'assists'), C('stl', 'Steals', 'steals'), C('blk', 'Blocks', 'blocks'), C('tpm', 'Three-pointers', 'three-pointers')], S.values(), reg, (1, 2, 3), (1, 0), ex, ['FiveThirtyEight', 'sportsdataverse', 'Wikipedia'])
+    return write(r['id'], 'basketball', [C('gp', 'Games', 'games'), C('pts', 'Points', 'points'), C('reb', 'Rebounds', 'rebounds'), C('ast', 'Assists', 'assists'), C('stl', 'Steals', 'steals'), C('blk', 'Blocks', 'blocks'), C('tpm', 'Three-pointers', 'three-pointers'), C('ppg', 'Points per game', 'points per game'), C('rpg', 'Rebounds per game', 'rebounds per game'), C('apg', 'Assists per game', 'assists per game')], S.values(), reg, (1, 2, 3, 7, 8, 9), (1, 7, 0), ex, ['FiveThirtyEight', 'sportsdataverse', 'Wikipedia'])
 
 # ------------------------------------------------------------------ NFL
 N538 = {'WAS': 'WSH', 'LV': 'OAK'}

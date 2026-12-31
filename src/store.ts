@@ -20,6 +20,11 @@ export function record(q: Pick<Q, 'id'> & Partial<Q>, ok: boolean) {
   put({ ...save, facts: { ...save.facts, [q.id]: [box, Date.now() + GAP[box] * DAY, ok ? 0 : 1] }, missed, asked: save.asked + 1, right: save.right + (ok ? 1 : 0), days: played(save) })
 }
 export const finish = (key: string, score: number) => { const old = save.best[key]; put({ ...save, best: { ...save.best, [key]: Math.max(old ?? 0, score) }, plays: save.plays + 1, days: played(save) }); return old == null ? null : score > old }
+/** Fastest clean run at a list, in seconds. */
+export const fastest = (key: string, sec: number) => { const old = save.best['t:' + key]; if (old == null || sec < old) put({ ...save, best: { ...save.best, ['t:' + key]: Math.round(sec) } }); return old }
+const CLOCK = 'knowball-clock'
+export const clockOn = () => { try { return localStorage.getItem(CLOCK) !== '0' } catch { return true } }
+export const setClockOn = (on: boolean) => { try { localStorage.setItem(CLOCK, on ? '1' : '0') } catch { /* private window */ } }
 export const finishDaily = (d: string, marks: number[]) => put({ ...save, daily: { ...save.daily, [d]: marks }, days: played(save) })
 export const setName = (name: string) => put({ ...save, name: name.slice(0, 14) })
 export const setLast = (last: string) => { if (save.last !== last) put({ ...save, last }) }

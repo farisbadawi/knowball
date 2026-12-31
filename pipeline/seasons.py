@@ -1,7 +1,7 @@
 """Season files: every game, the lineup, who scored, and what each player did. Run after build.py: python3 seasons.py [team ids]
 public/data/g/<team>.json      one line per season, enough to draw the timeline and ask questions about it
 public/data/g/<team>.<n>.json  the seasons themselves, a few to a file"""
-import collections, json, os, re, sys, time, wiki
+import collections, json, os, re, sys, time, tables as T, wiki
 OUT = os.path.join(wiki.HERE, '..', 'public', 'data')
 RAW = os.path.join(wiki.CACHE, 'raw')
 C = lambda k, n, u: dict(k=k, n=n, u=u)
@@ -13,6 +13,7 @@ class Season:
         if v not in l: l.append(v)
         return l.index(v)
     def who(s, key, name, pos='', no=0):
+        name = re.sub(r'^([A-Z])\. ?([A-Z])\.? (?=[A-Z])', r'\1.\2. ', name)
         i = s._p.get(key)
         if i is None: i = s._p[key] = len(s.p); s.p.append([name, pos, no])
         else:
@@ -30,7 +31,7 @@ class Season:
     def dump(s, big):
         s.g.sort(key=lambda g: g[0]); d = dict(n=s.n, c=s.c, o=s.o, p=s.p, g=s.g, **s.x)
         for n, st in (('st', s.st), ('st2', s.st2)):
-            if st: d[n] = {str(c): sorted(([i] + [round(v, 1) if isinstance(v, float) else v for v in a] for i, a in t.items()), key=lambda r: [-(r[1 + k] or 0) for k in big] if n == 'st' else -(r[1] or 0)) for c, t in st.items()}
+            if st: d[n] = {str(c): sorted(([i] + [round(v, 1) if isinstance(v, float) else v for v in a] for i, a in t.items()), key=lambda r: [-((r[1 + k] if len(r) > 1 + k else 0) or 0) for k in big] if n == 'st' else -(r[1] or 0)) for c, t in st.items()}
         return d
 
 def res(g):
@@ -49,9 +50,9 @@ def summary(s, main, tops, only=False):
     for c, t in s.st.items():
         for i, a in t.items() if not (only or part) or main(s.c[c]) else ():
             for k, v in enumerate(a): tot[i][k] += v or 0
-    best = []
+    best = []; rate = getattr(s, 'rate', False)
     for k in tops:
-        l = sorted(((v[k], i) for i, v in tot.items()), key=lambda x: -x[0])
+        most = max((v[0] for v in tot.values()), default=0); l = sorted(((v[k], i) for i, v in tot.items() if not (rate and k > 6) or v[0] >= most / 2), key=lambda x: -x[0])      # an average only counts for someone who played half the games
         if l and l[0][0] > 0 and (len(l) < 2 or l[0][0] > l[1][0]): best.append([k, s.p[l[0][1]][0], round(l[0][0], 1) if isinstance(l[0][0], float) else l[0][0]])
     if best: out['t'] = best
     if best and part: out['lo'] = 1
@@ -60,6 +61,7 @@ def summary(s, main, tops, only=False):
 def write(tid, kind, cols, seasons, main, tops, big, extra=None, src=(), limit=95000, **more):
     """Pack the seasons into files small enough to load at once."""
     os.makedirs(OUT + '/g', exist_ok=True); rows, chunk, size, n = [], {}, 0, 0
+    ready = {id(s): json.dumps(tidy(s.dump(big)), ensure_ascii=False, separators=(',', ':')) for s in seasons if s.g or s.st}      # before anything old is removed, in case it fails
     for f in os.listdir(OUT + '/g'):
         if f == tid + '.json' or re.match(re.escape(tid) + r'\.\d+\.json$', f): os.remove(os.path.join(OUT, 'g', f))
     def flush():
@@ -67,12 +69,34 @@ def write(tid, kind, cols, seasons, main, tops, big, extra=None, src=(), limit=9
         if chunk: open(os.path.join(OUT, 'g', '%s.%d.json' % (tid, n)), 'w', encoding='utf8').write('{' + ','.join('"%s":%s' % kv for kv in chunk.items()) + '}'); n += 1; chunk, size = {}, 0
     for s in sorted(seasons, key=lambda s: s.y):
         if not s.g and not s.st: continue
-        t = json.dumps(tidy(s.dump(big)), ensure_ascii=False, separators=(',', ':'))
+        t = ready[id(s)]
         if size and size + len(t) > limit: flush()
         row = summary(s, main, tops, kind != 'football'); row.update((extra or {}).get(s.y, {})); row['f'] = n; rows.append(tidy(row)); chunk[s.y] = t; size += len(t)
-    flush()
+    flush(); mates(tid, seasons)
     if rows: json.dump(dict(k=kind, cols=cols, s=rows, src=list(src), **more), open(os.path.join(OUT, 'g', tid + '.json'), 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     return len(rows), sum(len(s.g) for s in seasons)
+def mates(tid, seasons):
+    """public/data/m/<team>.json: every season's players, with the names stored once."""
+    ys, at, first = {}, {}, {}      # one spelling for each person: B.J. and B. J. are the same man
+    for s in sorted(seasons, key=lambda s: s.y):
+        on = {i for t in s.st.values() for i, v in t.items() if (v[0] or 0) > 0 or any(v[1:])} | {i for t in s.st2.values() for i in t} | {i for g in s.g if len(g) > 7 for k in ('l', 'b') for i in g[7].get(k) or []}
+        on = {s.p[i][0] for i in on if s.p[i][0] and s.p[i][0] != '?'}
+        if len(on) < 8: continue
+        ys[s.y] = [s.n, *sorted({at.setdefault(first.setdefault(T.key(n) or n, n), len(at)) for n in sorted(on)})]
+    f = os.path.join(OUT, 'm', tid + '.json'); os.makedirs(os.path.dirname(f), exist_ok=True)
+    if len(ys) >= 6: json.dump(dict(n=list(at), y=ys), open(f, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+    elif os.path.exists(f): os.remove(f)
+def run(tid):
+    """The longest unbroken run of years with a proper squad on file. Naming who was not there needs one."""
+    f = os.path.join(OUT, 'm', tid + '.json')
+    if not os.path.exists(f): return None
+    y = {int(k): len(v) - 1 for k, v in json.load(open(f, encoding='utf8'))['y'].items()}; mid = sorted(y.values())[len(y) // 2]; best = n = 0
+    for k in range(min(y), max(y) + 1): n = n + 1 if y.get(k, 0) >= mid * .6 else 0; best = max(best, n)
+    return best
+def linked(tid):
+    """Whether two regulars who never met can be joined through one teammate."""
+    ys = [set(v[1:]) for v in json.load(open(os.path.join(OUT, 'm', tid + '.json'), encoding='utf8'))['y'].values()]; n = collections.Counter(i for y in ys for i in y); big = [i for i, k in n.most_common(140) if k >= 3]; near = {i: set().union(*(y for y in ys if i in y)) for i in n}
+    return any(b not in near[a] and near[a] & near[b] for a in big for b in big)
 def tidy(o):
     """No long dashes anywhere, and no empty values."""
     if isinstance(o, str): return re.sub(r'\s*\u2014\s*', ', ', o).replace('\u2013', '-').replace('\u2212', '-').replace('\xa0', ' ')
@@ -110,5 +134,5 @@ if __name__ == '__main__':
         b = json.load(open(f, encoding='utf8')); n = 0; num = 0
         for k in {x['f'] for x in b['s']}:
             for y in json.load(open(os.path.join(OUT, 'g', '%s.%d.json' % (t['id'], k)), encoding='utf8')).values(): n += len(y['g']); num += sum(1 for g in y['g'] if isinstance(g[5], int) and isinstance(g[6], int))
-        t['gs'] = [len(b['s']), n, ''.join(sorted(set(''.join(x.get('h', '') for x in b['s'])))) + ('n' if num > 40 else '')]
+        t['gs'] = [len(b['s']), n, ''.join(sorted(set(''.join(x.get('h', '') for x in b['s'])))) + ('n' if num > 40 else '') + ('' if run(t['id']) is None else ('m' if linked(t['id']) else '') + ('i' if run(t['id']) > 11 else ''))]
     json.dump(ix, open(p, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':')); print('games in all', sum(t.get('gs', [0, 0])[1] for t in ix['teams']))

@@ -6,17 +6,19 @@ import { cheer, Crowd, groan, hasGL, hush, party, useShout, VIEWS } from './crow
 import type { Kit, Print } from './kit'
 import { clues, estimates, estScore, ladders, makeGrid, makeGroups, makeOrder, showV, type Grid, type Group, type Ladder } from './puzzles'
 import { ambiguous, bank, choose, hash, km, listBank, match, nameLists, nation, nearly, norm, pick, seeded, shuffle, spelled, sportLists, tell, type NameList, type Q } from './quiz'
+import { chapters, moments, pairSets } from './learn'
 import { Trail, up, type Step } from './nav'
 import { LineupGame, mixQs, ScoreGame, useYears, WhenGame, yearQs } from './season'
 import { bookLists, seasonLists, type Book } from './seasons'
 import { calm, Live, Shirt, type LiveApi } from './shirt'
-import { finish, finishDaily, getSave, level, record, today, useSave } from './store'
+import { ChainGame, ClockPick, ImpostorGame, LearnGame, PairsGame, ReliveGame, StoryGame, TimelineGame } from './study'
+import { clockOn, fastest, finish, finishDaily, getSave, level, record, setClockOn, today, useSave } from './store'
 import { Booked, Cards, Fit, go, Guess, Link, plural, useTitle, useWall } from './ui'
 
-export type ModeId = 'quiz' | 'names' | 'sheet' | 'higher' | 'order' | 'who' | 'number' | 'sudden' | 'path' | 'mystery' | 'grid' | 'groups' | 'shirt' | 'map' | 'seasons' | 'lineup' | 'score' | 'when'
+export type ModeId = 'quiz' | 'names' | 'sheet' | 'higher' | 'order' | 'who' | 'number' | 'sudden' | 'path' | 'mystery' | 'grid' | 'groups' | 'shirt' | 'map' | 'seasons' | 'lineup' | 'score' | 'when' | 'relive' | 'learn' | 'story' | 'timeline' | 'pairs' | 'chain' | 'impostor'
 export const MODES: Record<ModeId, { n: string; d: string }> = {
   quiz: { n: 'Quick quiz', d: 'Ten questions. Every answer tells you why.' },
-  names: { n: 'Name them all', d: 'A blank list, a clock and your memory.' },
+  names: { n: 'Name them all', d: 'Fill in every blank. With a clock or without.' },
   sheet: { n: 'Hang the squad', d: 'Put each player with their shirt number.' },
   higher: { n: 'Higher or lower', d: 'Two names. Who has more? Two mistakes and you are off.' },
   order: { n: 'Put them in order', d: 'Five names, from most to fewest.' },
@@ -33,10 +35,17 @@ export const MODES: Record<ModeId, { n: string; d: string }> = {
   lineup: { n: 'Name the line-up', d: 'A real team sheet. Put a name on every shirt.' },
   score: { n: 'What was the score?', d: 'Eight real games. Flip the board.' },
   when: { n: 'Which season?', d: 'Clues from one year. Find it on the scarf.' },
+  relive: { n: 'Relive a season', d: 'Call each result, from the first game to the last.' },
+  learn: { n: 'The full course', d: 'Seven facts at a time until you know the lot.' },
+  story: { n: 'Finish the story', d: 'The history, with the names and years missing.' },
+  timeline: { n: 'Timeline', d: 'Put each moment where it belongs.' },
+  pairs: { n: 'Match them up', d: 'Join each name to its fact.' },
+  chain: { n: 'Pass it on', d: 'Get from one player to another through teammates.' },
+  impostor: { n: 'Spot the impostor', d: 'Five shirts. One was never in that side.' },
 }
 export const teamModes = (t: Team, ix: Index): ModeId[] => {
   const b = bank(t, ix.teams, seeded(1)).length, l = ladders(t), out: ModeId[] = [], g = ix.teams.find(x => x.id === t.id)?.gs
-  if (b >= 4) out.push('quiz'); if (g) { out.push('seasons'); if (g[2].includes('l')) out.push('lineup'); if (g[2].includes('n') && g[1] > 40) out.push('score'); if (g[0] > 7) out.push('when') } if (nameLists(t).length) out.push('names'); if ((t.squad ?? []).filter(p => p.no != null && p.no !== '').length >= 8) out.push('sheet')
+  if (b >= 4) out.push('quiz'); if (g) { out.push('seasons'); if (g[2].includes('l')) out.push('lineup'); if (g[2].includes('n') && g[1] > 40) out.push('score'); if (g[0] > 7) out.push('when'); if (g[2].includes('n') && g[1] > 40 && t.kind !== 'person') out.push('relive'); if (g[2].includes('m')) out.push('chain'); if (g[2].includes('i')) out.push('impostor') } if (b >= 8) out.push('learn'); if (chapters(t).length) out.push('story'); if (new Set(moments(t, null).map(m => m.y)).size >= 8) out.push('timeline'); if (pairSets(t, null, seeded(1)).length) out.push('pairs'); if (nameLists(t).length) out.push('names'); if ((t.squad ?? []).filter(p => p.no != null && p.no !== '').length >= 8) out.push('sheet')
   if (l.length) out.push('higher'); if (l.length && makeOrder(l, seeded(1))) out.push('order'); if (clues(t, seeded(1)).length >= 5) out.push('who'); if (l.length && estimates(l, t, seeded(1)).length >= 4) out.push('number'); if (b >= 25) out.push('sudden'); return out
 }
 export const sportModes = (sp: string, d: SportData, ix: Index): ModeId[] => {
@@ -45,14 +54,14 @@ export const sportModes = (sp: string, d: SportData, ix: Index): ModeId[] => {
 }
 
 export type Miss = { q: string; a: string }
-type Result = { score: number; of?: number; what: string; missed?: Miss[]; marks?: number[] }
+type Result = { score: number; of?: number; what: string; missed?: Miss[]; marks?: number[]; on?: string; also?: [to: string, label: string] }
 export type P = { t?: Team; sp: Sport; sd?: SportData; ix: Index; live: RefObject<LiveApi | null>; end: (r: Result) => void; paint: (k: Kit | null) => void }
 
 const isNum = (s: string) => /^[\d.,]+$/.test(s)
 const printFor = (q: Q): Print => { const a = q.o[q.a]; return q.print ? { number: q.print.number ?? (isNum(a) && a.length < 5 ? a : undefined), name: q.print.name } : isNum(a) && a.length < 4 ? { number: a } : /^\d{4}$/.test(a) ? { number: a.slice(2) } : isNum(a) ? {} : { name: a.length < 13 ? a : surname(a) } }
 
 /** The sentence of history that goes with an answer. */
-function Tale({ t, q }: { t: Team; q: Q }) { const s = useMemo(() => tell(t, q), [t, q]); return s ? <p className="tale">{s}</p> : null }
+export function Tale({ t, q }: { t: Team; q: Q }) { const s = useMemo(() => tell(t, q), [t, q]); return s ? <p className="tale">{s}</p> : null }
 export function Quiz({ qs, t, live, end, sudden, paint, kits }: { qs: Q[]; t?: Team; live: P['live']; end: P['end']; sudden?: boolean; paint?: P['paint']; kits?: (Kit | undefined)[] }) {
   const [i, setI] = useState(0), [got, setGot] = useState<number | null>(null), [marks, setMarks] = useState<number[]>([]), [miss, setMiss] = useState<Miss[]>([]), q = qs[i], bad = marks.filter(m => !m).length, next = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (kits?.[i]) paint?.(kits[i]!) }, [i])
@@ -71,8 +80,8 @@ export function Quiz({ qs, t, live, end, sudden, paint, kits }: { qs: Q[]; t?: T
   </section>
 }
 
-function useClock(sec: number, run: boolean, out: () => void) { const [left, set] = useState(sec), f = useRef(out); f.current = out; useEffect(() => { if (!run) return; const t0 = Date.now(), base = left, id = setInterval(() => { const l = Math.max(0, base - (Date.now() - t0) / 1000); set(l); if (l <= 0) { clearInterval(id); f.current() } }, 250); return () => clearInterval(id) }, [run]); return left }
-const mmss = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`
+export function useClock(sec: number, run: boolean, out: () => void) { const [left, set] = useState(sec), f = useRef(out); f.current = out; useEffect(() => { if (!run) return; const t0 = Date.now(), base = left, id = setInterval(() => { const l = Math.max(0, base - (Date.now() - t0) / 1000); set(l); if (l <= 0) { clearInterval(id); f.current() } }, 250); return () => clearInterval(id) }, [run]); return left }
+export const mmss = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`
 
 /** The team's own lists, then one season's if the address asks for it, then year by year. */
 function Names(p: P) {
@@ -82,22 +91,22 @@ function Names(p: P) {
   return <NameSheet {...p} all={mine.length ? mine : rest} />
 }
 function NameSheet({ t, sp, end, all }: P & { all: NameList[] }) {
-  const [l, setL] = useState<NameList | null>(() => { const w = new URLSearchParams(location.hash.split('?')[1]).get('list'); return all.find(x => x.id === w) ?? null }), s = useSave(), pre = `names:${t?.id ?? sp}:`
-  if (!l) return <section className="wide"><h2 className="q">Pick a list to fill in.</h2><ul className="lists">{all.map(x => <li key={x.id}><button onClick={() => setL(x)}><b>{x.t}</b><span>{plural(x.rows.length, 'answer')}{s.best[pre + x.id] != null && `, best ${s.best[pre + x.id]}%`}</span></button></li>)}</ul></section>
+  const [l, setL] = useState<NameList | null>(() => { const w = new URLSearchParams(location.hash.split('?')[1]).get('list'); return all.find(x => x.id === w) ?? null }), [clock, setClock] = useState(clockOn), s = useSave(), pre = `names:${t?.id ?? sp}:`
+  if (!l) return <section className="wide"><h2 className="q">Pick a list to fill in.</h2><ClockPick on={clock} set={setClock} /><ul className="lists">{all.map(x => <li key={x.id}><button onClick={() => setL(x)}><b>{x.t}</b><span>{plural(x.rows.length, 'answer')}{s.best[pre + x.id] != null && `, best ${s.best[pre + x.id]}%`}{s.best['t:' + pre + x.id] != null && `, fastest ${mmss(s.best['t:' + pre + x.id])}`}</span></button></li>)}</ul></section>
   return <Fill l={l} id={pre + l.id} end={end} back={() => setL(null)} />
 }
 function Fill({ l, id, end, back }: { l: NameList; id: string; end: P['end']; back: () => void }) {
-  const [got, setGot] = useState<Set<number>>(new Set()), [v, setV] = useState(''), [over, setOver] = useState(false), [clock, setClock] = useState(true), [just, setJust] = useState<number[]>([]), [no, setNo] = useState(false), ref = useRef<HTMLInputElement>(null)
+  const [got, setGot] = useState<Set<number>>(new Set()), [v, setV] = useState(''), [over, setOver] = useState(false), [clock, setClock] = useState(clockOn), [just, setJust] = useState<number[]>([]), [no, setNo] = useState(false), ref = useRef<HTMLInputElement>(null)
   const secs = Math.min(600, Math.max(60, Math.ceil(l.rows.length * (l.years ? 8 : 13) / 30) * 30)), left = useClock(secs, clock && !over, () => setOver(true)), full = got.size === l.rows.length
   useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
-  useEffect(() => { if (full) setOver(true) }, [full])
+  useEffect(() => { if (!full) return; setOver(true); if (clock) fastest(id, secs - left) }, [full])
   useEffect(() => { if (over) finish(id, Math.round(got.size / l.rows.length * 100)) }, [over])
   const wait = useRef(0), land = (m: number[]) => { setGot(g => new Set([...g, ...m])); setJust(m); setV(''); cheer(null, { sign: false, paper: .6 }) }
   useEffect(() => () => clearTimeout(wait.current), [])
   const type = (x: string, force = false) => { clearTimeout(wait.current); const m = match(l.rows, x, got, l.years); if (m.length && (force || !ambiguous(l.rows, x, got))) return land(m); setV(x); const near = m.length ? m : l.years ? [] : nearly(l.rows, x, got); if (near.length) { if (force) land(near); else wait.current = window.setTimeout(() => land(near), 750) } }
   return <section className="wide fill">
     <div className="fillbar"><div><h2 className="q">{l.ask}</h2></div><div className="fillin">{over ? <button className="go" onClick={() => end({ score: got.size, of: l.rows.length, what: l.t.toLowerCase(), missed: l.rows.filter((_, i) => !got.has(i)).slice(0, 12).map(x => ({ q: x.hint || l.t, a: x.a })) })}>See your result</button> : <input ref={ref} value={v} onChange={e => type(e.target.value)} className={no ? 'nope' : ''} onAnimationEnd={() => setNo(false)} onKeyDown={e => { if (e.key !== 'Enter' || !v) return; const had = match(l.rows, v, got, l.years).length || nearly(l.rows, v, got).length; type(v, true); if (!had) { setNo(true); e.currentTarget.select() } }} placeholder={l.years ? 'Type a year' : 'Type a name. The surname is enough.'} inputMode={l.years ? 'numeric' : undefined} aria-label={l.ask} autoComplete="off" autoCorrect="off" spellCheck={false} />}
-      <b className="count" aria-live="polite">{got.size} of {l.rows.length}</b><button className="plain" onClick={() => setClock(c => !c)} aria-pressed={clock} disabled={over}>{clock ? mmss(left) : 'No clock'}</button>{over ? <button className="plain" onClick={back}>Other lists</button> : <button className="plain" onClick={() => setOver(true)}>Give up</button>}</div></div>
+      <b className="count" aria-live="polite">{got.size} of {l.rows.length}</b>{clock && <span className={'count ticks' + (left < 11 && !over ? ' low' : '')}>{mmss(left)}</span>}<button className="plain" onClick={() => { setClockOn(!clock); setClock(!clock) }} disabled={over}>{clock ? 'Stop the clock' : 'Start the clock'}</button>{over ? <button className="plain" onClick={back}>Other lists</button> : <button className="plain" onClick={() => setOver(true)}>Give up</button>}</div></div>
     <ol className={'slots' + (l.years ? ' years' : '')}>{l.rows.map((x, i) => <li key={i} className={got.has(i) ? 'on' + (just.includes(i) ? ' just' : '') : over ? 'gone' : ''}><span className="hint">{x.hint}</span><b>{got.has(i) || over ? x.a : ''}</b>{(got.has(i) || over) && x.after && <small>{x.after}</small>}</li>)}</ol>
   </section>
 }
@@ -237,11 +246,11 @@ export function Play({ mode, scope, id }: { mode: ModeId; scope: 't' | 's'; id: 
   const yr = new URLSearchParams(location.hash.split('?')[1]).get('y'), bk = useLoad<Book>(yr && scope === 't' ? 'g/' + id : null), lab = bk && bk !== 'error' ? bk.s.find(s => String(s.y) === yr)?.n ?? yr! : yr ?? '', home = scope === 't' ? `/t/${id}${yr ? '/' + yr : ''}` : `/s/${id}`, others = useMemo(() => !ix || ix === 'error' ? [] : (scope === 't' ? t ? teamModes(t as Team, ix) : [] : sd ? sportModes(id, sd, ix) : []).filter(m => m !== mode), [ix, t, sd, mode])
   if (ix === 'error' || t === 'error' || over) return <main className="wide"><h2 className="q">That did not load.</h2><p className="lead">Check your connection, then try again.</p><button className="go" onClick={() => location.reload()}>Try again</button></main>
   const ready = ix && (scope === 't' ? t && lite : sd); void dead
-  const end = (r: Result) => { const key = `${mode}:${scope}:${id}`; if (mode !== 'names') finish(key, r.of ? Math.round(r.score / r.of * 100) : r.score); setRes(r); setKit(null); scrollTo(0, 0) }
+  const end = (r: Result) => { const key = `${mode}:${scope}:${id}`; if (mode !== 'names' && mode !== 'story') finish(key, r.of ? Math.round(r.score / r.of * 100) : r.score); setRes(r); setKit(null); scrollTo(0, 0) }
   const p: P = { t: t && scope === 't' ? t as Team : undefined, sp, sd: sd ?? undefined, ix: ix as Index, live, end, paint: setKit }
-  const side = ['quiz', 'sudden', 'who', 'number', 'order', 'shirt', 'seasons'].includes(mode)
-  return <><Trail steps={[...(scope === 't' && lite ? up(lite) : [[name || 'Back', `/s/${id}`] as Step]), ...(yr ? [[lab, home] as Step] : []), [MODES[mode].n]]} />
-    {!ready || !show ? <main className="wide"><p className="lead">Getting the kit out.</p></main> : res ? <Done res={res} kit={base!} mode={mode} again={() => { setRes(null); setRound(r => r + 1) }} home={home} name={name} next={shuffle(others).slice(0, 3).map(m => [m, `/play/${m}/${scope}/${id}${yr && ['seasons', 'lineup', 'score', 'names'].includes(m) ? '?y=' + yr : ''}`])} /> :
+  const st = new URLSearchParams(location.hash.split('?')[1]).get('s'), side = mode === 'learn' ? !!st : ['quiz', 'sudden', 'who', 'number', 'order', 'shirt', 'seasons'].includes(mode)
+  return <><Trail steps={[...(scope === 't' && lite ? up(lite) : [[name || 'Back', `/s/${id}`] as Step]), ...(yr ? [[lab, home] as Step] : []), ...(mode === 'learn' && st ? [[MODES.learn.n, `/play/learn/${scope}/${id}`] as Step, ['Lesson'] as Step] : [[MODES[mode].n] as Step])]} />
+    {!ready || !show ? <main className="wide"><p className="lead">Getting the kit out.</p></main> : res ? <Done res={res} kit={base!} mode={mode} again={() => { setRes(null); setRound(r => r + 1) }} home={home} name={name} next={shuffle(others).slice(0, 3).map(m => [m, `/play/${m}/${scope}/${id}${yr && ['seasons', 'lineup', 'score', 'names', 'relive'].includes(m) ? '?y=' + yr : ''}`])} /> :
       <main key={mode + id + round} className={side ? 'play' : 'play full'}>{side && <div className="stage"><Live kit={show} api={live} /></div>}<div className="act"><Body mode={mode} p={p} /></div></main>}{ready && show && !res && <Strip kit={show} word={lite ? lite.kd === 'person' ? surname(lite.n) : nick(lite) : sportName(sp)} />}</>
 }
 /** The front rows, under every game. They hold up your name for a run of right answers. */
@@ -262,7 +271,7 @@ function Body({ mode, p }: { mode: ModeId; p: P }) {
   }, [])
   if (deep) return <Mixed p={p} mode={mode as 'quiz'} />
   if (made) return <Quiz t={p.t} qs={made.map(x => x.q)} kits={made.map(x => x.kit)} live={p.live} end={p.end} paint={p.paint} sudden={mode === 'sudden'} />
-  const G = { names: Names, sheet: SheetGame, higher: Higher, order: Order, who: Who, number: Closest, path: Path, mystery: Mystery, grid: GridGame, groups: Groups, map: MapGame, lineup: LineupGame, score: ScoreGame, when: WhenGame }[mode as 'names']; return <G {...p} />
+  const G = { names: Names, sheet: SheetGame, higher: Higher, order: Order, who: Who, number: Closest, path: Path, mystery: Mystery, grid: GridGame, groups: Groups, map: MapGame, lineup: LineupGame, score: ScoreGame, when: WhenGame, relive: ReliveGame, learn: LearnGame, story: StoryGame, timeline: TimelineGame, pairs: PairsGame, chain: ChainGame, impostor: ImpostorGame }[mode as 'names']; return <G {...p} />
 }
 
 /** Count up to a number, slowing down at the end. */
@@ -277,7 +286,7 @@ export function Done({ res, kit, mode, again, home, name, share, next }: { next?
   const send = async () => { const url = location.href.split('#')[0]; try { if (navigator.share && matchMedia('(hover: none)').matches) await navigator.share({ text: `${text}\n${url}` }); else { await navigator.clipboard.writeText(`${text}\n${url}`); setCopied(true) } } catch { /* they closed the share sheet */ } }
   return <main className="done">{hasGL() && <Crowd kit={kit} word={said} up={Math.max(.12, Math.min(1, pc + .04))} view={VIEWS.score} className="full" at={[.5, .1]} />}<div className="play"><div className="stage"><Live kit={kit} api={live} turned print={{ name: s.name || 'You', number: res.score }} /></div>
     <div className="act"><h1 className="disp verdict">{line}</h1><p className="score"><b>{shown}</b>{res.of ? ` of ${res.of}` : ''} {res.what}</p>
-      <p className="row">{again && <button className="go" ref={focus} onClick={again}>Play again</button>}<Link to={home} className="tape btn">{again ? `More on ${name}` : 'Keep playing'}</Link><button className="plain" onClick={send}>{copied ? 'Copied' : 'Share'}</button></p>
+      <p className="row">{again && <button className="go" ref={focus} onClick={again}>{res.on ?? 'Play again'}</button>}{res.also && <Link to={res.also[0]} className="tape btn">{res.also[1]}</Link>}<Link to={home} className="tape btn">{again ? `More on ${name}` : 'Keep playing'}</Link><button className="plain" onClick={send}>{copied ? 'Copied' : 'Share'}</button></p>
       {!!next?.length && <section className="upnext"><h2 className="lab">Play next</h2><ul>{next.map(([m, to]) => <li key={m}><Link to={to} className="way"><b>{MODES[m].n}</b><span>{MODES[m].d}</span></Link></li>)}</ul></section>}
       {!!res.missed?.length && <section className="missed"><h2>Learn these</h2><dl>{res.missed.map((m, i) => <div key={i}><dt>{m.q}</dt><dd>{m.a}</dd></div>)}</dl></section>}</div></div></main>
 }
