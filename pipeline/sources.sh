@@ -20,7 +20,8 @@ B=https://raw.githubusercontent.com/cbwinslow/baseballdatabank/master/core
  done
  for f in Batting Pitching People Teams TeamsFranchises Managers AwardsPlayers HallOfFame SeriesPost Parks; do get lah_$f.csv "$B/$f.csv"; done
  get nfl_draft.csv "$V/draft_picks/draft_picks.csv"; get nfl_ros.csv "$V/rosters/roster_2026.csv"; get nfl_games.csv https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv
- for y in $(seq 1999 2026); do get nfl_st_$y.csv "$V/stats_player/stats_player_regpost_$y.csv"; done
+ for y in $(seq 1920 1998); do get nfl_ro_$y.csv "$V/rosters/roster_$y.csv"; done
+for y in $(seq 1999 2026); do get nfl_st_$y.csv "$V/stats_player/stats_player_regpost_$y.csv"; done
  get intl_results.csv https://raw.githubusercontent.com/martj42/international_results/master/results.csv; get intl_former.csv https://raw.githubusercontent.com/martj42/international_results/master/former_names.csv
  get intl_goals.csv https://raw.githubusercontent.com/martj42/international_results/master/goalscorers.csv
  get intl_shoot.csv https://raw.githubusercontent.com/martj42/international_results/master/shootouts.csv

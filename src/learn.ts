@@ -1,6 +1,6 @@
 /** The thinking behind the learning games: blanks in the story, a timeline, passes between teammates, impostors, matching pairs and the course. No screens in here. */
 import { fmt, the, type Index, type Lite, type Team } from './data'
-import { bank, events, norm, pick, seeded, shuffle, type Q, type Rnd } from './quiz'
+import { bank, events, norm, pick, seeded, shuffle, type Q, type Rnd, roll } from './quiz'
 import { seasonQs, type Book, type Year } from './seasons'
 
 const uniq = <T,>(a: T[]) => [...new Set(a)], esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -46,7 +46,7 @@ export function moments(t: Team, b: Book | null): Moment[] {
   const seen = new Set<string>(); return out.filter(m => !seen.has(m.s) && seen.add(m.s))
 }
 /** Eleven moments spread over the years, no two from the same one. */
-export function deal(ms: Moment[], n = 11, r: Rnd = Math.random): Moment[] {
+export function deal(ms: Moment[], n = 11, r: Rnd = roll): Moment[] {
   const by = new Map<number, Moment[]>(); for (const m of ms) by.set(m.y, [...by.get(m.y) ?? [], m]); const ys = [...by.keys()].sort((a, z) => a - z); if (ys.length < 6) return []
   const step = Math.max(1, ys.length / n), take = uniq(Array.from({ length: Math.min(n, ys.length) }, (_, i) => ys[Math.min(ys.length - 1, Math.floor(i * step + r() * step))])); return shuffle(take.map(y => pick(by.get(y)!, r)), r)
 }
@@ -66,7 +66,7 @@ export class Squads {
     return null
   }
   /** Two well known players who never met, with a given number of men between them. */
-  pair(between: number, r: Rnd = Math.random): [number, number, number[]] | null {
+  pair(between: number, r: Rnd = roll): [number, number, number[]] | null {
     const big = [...this.years].filter(([, y]) => y.length >= 3).sort((a, z) => z[1].length - a[1].length).slice(0, 140).map(([i]) => i)
     let best: [number, number, number[]] | null = null
     for (const a of shuffle(big, r).slice(0, 30)) {
@@ -80,7 +80,7 @@ export class Squads {
 /* ---- Spot the impostor: five shirts, one of them from another time. */
 export type Lineout = { y: string; n: string; who: string[]; bad: number; why: string }
 const span = (m: Mates, ys: string[]) => { const s = ys.slice().sort((a, z) => +a - +z), n = (y: string) => m.y[y][0]; return s.length === 1 ? n(s[0]) : `${n(s[0])} to ${n(s.at(-1)!)}` }
-export function impostors(q: Squads, n = 8, r: Rnd = Math.random): Lineout[] {
+export function impostors(q: Squads, n = 8, r: Rnd = roll): Lineout[] {
   const { m, years } = q, out: Lineout[] = [], used = new Set<string>(), size = (y: string) => (m.y[y]?.length ?? 1) - 1, mid = Object.keys(m.y).map(size).sort((a, z) => a - z)[Object.keys(m.y).length >> 1]
   // Some old seasons only have a cup final on file. A name missing from one of those proves nothing, so they are not used, and nor is anybody on the far side of one.
   const thick = (y: string) => size(y) >= mid * .6, ys = Object.keys(m.y).filter(thick), last = (i: number) => m.n[i].split(' ').at(-1)
@@ -96,7 +96,7 @@ export function impostors(q: Squads, n = 8, r: Rnd = Math.random): Lineout[] {
 
 /* ---- Match them up: six names on one side, six facts on the other. */
 export type Pairs = { id: string; t: string; l: string[]; r: string[] }
-export function pairSets(t: Team, b: Book | null, r: Rnd = Math.random): Pairs[] {
+export function pairSets(t: Team, b: Book | null, r: Rnd = roll): Pairs[] {
   const out: Pairs[] = [], set = (id: string, title: string, all: [string, string][]) => { const L = new Set<string>(), R = new Set<string>(), l = shuffle(all, r).filter(([a, z]) => a && z && !L.has(a) && !R.has(z) && L.add(a) && R.add(z)).slice(0, 6); if (l.length === 6) out.push({ id, t: title, l: l.map(x => x[0]), r: l.map(x => x[1]) }) }
   set('boss', `Match each ${(t.bossTitle ?? 'managers').toLowerCase().replace(/(?<=[a-z])e?s$/, x => x === 'es' ? 'e' : '')} to the year they took over`, (t.bosses ?? []).slice(-24).filter(x => x.f).map(x => [x.n, String(x.f)]))
   for (const x of t.boards.filter(x => !x.what && x.cols.length)) { const c = x.cols[0]; set('b' + x.id, `Match each player to their ${c.u}`, x.rows.filter(z => z.v[0]).sort((a, z) => z.v[0]! - a.v[0]!).slice(0, 16).map(z => [z.n, `${fmt(z.v[0]!, c.k)} ${c.u}`])); if (x.rows.filter(z => z.f).length > 8) set('f' + x.id, 'Match each player to their first year', x.rows.filter(z => z.f).slice(0, 16).map(z => [z.n, String(z.f)])) }

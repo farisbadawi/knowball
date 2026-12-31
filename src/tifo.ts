@@ -85,7 +85,7 @@ export class Stand {
       const X0 = box.x0 * cols, W = (box.x1 - box.x0) * cols, Y0 = box.y0 * rows, H = (box.y1 - box.y0) * rows; x.fillStyle = '#fff'; x.textBaseline = 'alphabetic'
       // Plenty of cards to a letter: use the site's own lettering. Too few: use the block alphabet, on two lines if that reads better.
       const w = word.split(' '), put = (b: Block, y: number, h: number) => { const x0 = Math.round(X0 + (W - b.w) / 2), y0 = Math.round(y + (h - b.h) / 2); for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) if (b.at(i, j)) x.fillRect(x0 + i, y0 + j, 1, 1) }
-      if (W / word.length >= 14) {
+      if (W / word.length >= (/\d/.test(word) ? 23 : 14) && H >= 13) {      // any lower and the gaps in an S close up
         const set = (st: string, z: number) => { x.font = `850 ${z}px "Anybody Variable", "Arial Narrow", sans-serif`; Object.assign(x, { fontStretch: st }) }
         set('normal', 100); const z = H / (x.measureText('H').actualBoundingBoxAscent / 100 || .7); let best = STRETCH[0]; for (const st of STRETCH) { set(st, z); if (x.measureText(word).width <= W) best = st }
         set(best, z); const m = x.measureText(word).width, k = Math.min(1.12, W / m), tall = k < .72 ? k / .72 : 1; x.save(); x.translate(X0 + (W - m * k) / 2, Y0 + (H + H * tall) / 2); x.scale(k, tall); x.fillText(word, 0, 0); x.restore()

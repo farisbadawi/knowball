@@ -19,7 +19,9 @@ export type Team = {
   record?: { p: number; w: number; d: number; l: number; first?: string[]; big?: [number, number, string, string]; wc?: string[]; wcrec?: number[] }
   story: { intro: string[]; chapters: { h: string; p: string[] }[] }; facts: Fact[]; src?: string[]
 }
-export type Lite = { id: string; n: string; s: string; sp: Sport; lg: string; g: string; c: string; cc: string; kd: string; kit: string[]; pc: number; ll?: [number, number]; v?: string; cap?: number; f?: number; gs?: [seasons: number, games: number, has: string]; sq?: 1 }
+/** One letter for each game that index.json vouches for. Written by pipeline/modes.ts. */
+export const ARCADE = { s: 'stats', w: 'whose', c: 'curve', o: 'over', z: 'zero', b: 'bingo', y: 'spin', r: 'blind', h: 'hot', d: 'deep', f: 'fake', l: 'last', q: 'four', x: 'fifteen', v: 'draw', e: 'race', M: 'today', P: 'perfect', L: 'learn', S: 'story', T: 'timeline', A: 'pairs', N: 'names', H: 'higher', O: 'order', W: 'who', C: 'number', D: 'sudden' } as const
+export type Lite = { a?: string; id: string; n: string; s: string; sp: Sport; lg: string; g: string; c: string; cc: string; kd: string; kit: string[]; pc: number; ll?: [number, number]; v?: string; cap?: number; f?: number; gs?: [seasons: number, games: number, has: string]; sq?: 1 }
 export type ListRow = { k?: string; a: string; v?: number; x?: [string, string][] }
 export type List = { id: string; t: string; kind: 'year' | 'rank'; rows: ListRow[]; u?: string; src: string }
 export type Career = { n: string; p?: string; c?: string; b?: number; q: number; path: [string, number, number, number | null, number | null][] }

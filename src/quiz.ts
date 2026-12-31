@@ -6,8 +6,14 @@ export type Q = { id: string; q: string; o: string[]; a: number; why: string; to
 export type Rnd = () => number
 export const seeded = (seed: number): Rnd => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 export const hash = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
-export const shuffle = <T,>(a: readonly T[], r: Rnd = Math.random) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] } return b }
-export const pick = <T,>(a: readonly T[], r: Rnd = Math.random) => a[Math.floor(r() * a.length)]
+let dice: Rnd = Math.random, fixed = false
+/** Every game is dealt with this. Fix it with a word, and the same word deals the same game to anybody. */
+export const roll: Rnd = () => dice()
+export const reseed = (word: string | null) => { dice = word ? seeded(hash(word)) : Math.random; fixed = !!word }
+/** What you have learned decides which questions you get, except in a game that has to be the same for two people. */
+export const even = () => fixed
+export const shuffle = <T,>(a: readonly T[], r: Rnd = roll) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] } return b }
+export const pick = <T,>(a: readonly T[], r: Rnd = roll) => a[Math.floor(r() * a.length)]
 
 /** Letters and digits only, with accents removed, so "Özil" and "ozil" match. */
 export const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ø/gi, 'o').replace(/ł/gi, 'l').replace(/đ/gi, 'd').replace(/ß/g, 'ss').replace(/æ/gi, 'ae').replace(/ı/g, 'i').toLowerCase().replace(/&/g, 'and').replace(/['’.`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -30,7 +36,7 @@ export function accepts(answer: string): string[] {
   return [...out].filter(Boolean)
 }
 
-const uniq = (a: string[]) => [...new Set(a)]
+export const uniq = <X,>(a: X[]) => [...new Set(a)]
 function options(right: string, wrong: string[], r: Rnd): { o: string[]; a: number } | null {
   const w = uniq(wrong.filter(x => x && norm(x) !== norm(right))).slice(0, 3); if (w.length < 3) return null
   const o = shuffle([right, ...w], r); return { o, a: o.indexOf(right) }
@@ -77,7 +83,7 @@ const did = (t: Team, b: Board, c: Col, x: Row) => {
 export const statLine = did
 
 /** All the questions a team file can support. The ids never change, so progress sticks. */
-export function bank(t: Team, all: Lite[], r: Rnd = Math.random): Q[] {
+export function bank(t: Team, all: Lite[], r: Rnd = roll): Q[] {
   const out: Q[] = [], T = the(t), H = have(t)
   const add = (id: string, topic: Topic, q: string, right: string, wrong: string[], why: string, print?: Q['print']) => { const x = options(right, wrong, r); if (x) out.push({ id: `${t.id}:${id}`, q: cap(q), ...x, why, topic, tid: t.id, print }) }
   const names = uniq(t.boards.filter(b => !b.what).flatMap(b => b.rows.slice(0, 40).map(x => x.n)))
@@ -194,7 +200,7 @@ const NICKPOOL: Partial<Record<Sport, string[]>> = {
 }
 
 /** Questions about a whole sport, from its lists of winners and records. */
-export function listBank(sport: Sport, lists: List[], r: Rnd = Math.random): Q[] {
+export function listBank(sport: Sport, lists: List[], r: Rnd = roll): Q[] {
   const out: Q[] = []
   const add = (id: string, q: string, right: string, wrong: string[], why: string, print?: Q['print'], topic: Topic = 'Trophies') => { const x = options(right, wrong, r); if (x) out.push({ id: `${sport}:${id}`, q, ...x, why, topic, sp: sport, print }) }
   for (const l of lists) {
@@ -232,7 +238,7 @@ const winner = (t: string) => {
 }
 
 /** The next questions to ask: things you missed first, then things you have not seen, then old ones. */
-export function choose(b: Q[], n: number, level: (id: string) => { box: number; due: number; missed: boolean }, r: Rnd = Math.random, now = Date.now()): Q[] {
+export function choose(b: Q[], n: number, level: (id: string) => { box: number; due: number; missed: boolean }, r: Rnd = roll, now = Date.now()): Q[] {
   const pool = shuffle(b, r).map(q => { const l = level(q.id); return { q, w: l.missed ? 0 : l.box === 0 ? 1 : l.due <= now ? 2 : 3 + l.box } }).sort((a, z) => a.w - z.w)
   const out: Q[] = [], topic = new Map<string, number>(), stem = new Set<string>()
   const missed = pool.filter(x => x.w === 0).slice(0, Math.ceil(n * .4)), rest = pool.filter(x => !missed.includes(x))

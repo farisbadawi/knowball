@@ -1,13 +1,15 @@
 /** Games made for learning a team rather than only testing you on it. */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cheer, groan } from './crowd'
 import { kitOf, surname, the, useLoad } from './data'
 import { mmss, Quiz, Tale, useClock, type Miss, type P } from './games'
-import { chapters, deal, impostors, moments, pairSets, relive, share, Squads, stages, type Chapter, type Mates, type Moment } from './learn'
+import { EraCtx, useBook, useMates } from './era'
+import { chapters, deal, impostors, moments, pairSets, relive, share, Squads, stages, type Chapter, type Moment } from './learn'
 import { ambiguous, choose, match, nearly, norm, shuffle, type Q } from './quiz'
 import { Flip, None, useYears, Wait } from './season'
-import { day, result, story, weight, where, type Book, type Game } from './seasons'
+import { day, result, story, weight, where, type Game } from './seasons'
 import { Shirt } from './shirt'
+import { eraQs, inEra } from './stats'
 import { clockOn, fastest, finish, getSave, level, record, setClockOn, useSave } from './store'
 import { Booked, go, Link, plural } from './ui'
 
@@ -43,7 +45,7 @@ function Page({ c, id, clock, tid, end, back }: { c: Chapter; id: string; clock:
 
 /* ------------------------------------------------------------------ timeline */
 export function TimelineGame({ t, ix, end }: P) {
-  const lite = ix.teams.find(x => x.id === t!.id)!, book = useLoad<Book>(lite.gs ? 'g/' + lite.id : null), deck = useMemo(() => lite.gs && !book ? null : deal(moments(t!, book && book !== 'error' ? book : null)), [book])
+  const lite = ix.teams.find(x => x.id === t!.id)!, e = useContext(EraCtx), book = useBook(lite.gs ? lite.id : null), deck = useMemo(() => lite.gs && !book ? null : deal(moments(t!, book && book !== 'error' ? book : null).filter(m => inEra(e, m.y))), [book])
   if (!deck) return <Wait />; if (deck.length < 6) return <None id={t!.id} />; return <Line deck={deck} tid={t!.id} end={end} />
 }
 function Line({ deck, tid, end }: { deck: Moment[]; tid: string; end: P['end'] }) {
@@ -64,7 +66,7 @@ function Line({ deck, tid, end }: { deck: Moment[]; tid: string; end: P['end'] }
 /* ------------------------------------------------------------------ pass it on */
 const Peg = ({ n, sub, kit, no, dim }: { n?: string; sub?: string; kit: ReturnType<typeof kitOf>; no?: string; dim?: boolean }) => <li className={dim ? 'blank' : 'on'}><Shirt kit={kit} w={150} back print={{ name: n ? surname(n) : '', number: no }} shadow={.25} /><b>{n ?? ' '}</b>{sub && <small>{sub}</small>}</li>
 export function ChainGame({ t, ix, end }: P) {
-  const m = useLoad<Mates>('m/' + t!.id), q = useMemo(() => m && m !== 'error' ? new Squads(m) : null, [m]), rounds = useMemo(() => q ? [1, 2, 3].map(k => q.pair(k)).filter(x => x != null) : [], [q]), [i, setI] = useState(0), sum = useRef(0), miss = useRef<Miss[]>([])
+  const m = useMates(t!.id), q = useMemo(() => m && m !== 'error' ? new Squads(m) : null, [m]), rounds = useMemo(() => q ? [1, 2, 3].map(k => q.pair(k)).filter(x => x != null) : [], [q]), [i, setI] = useState(0), sum = useRef(0), miss = useRef<Miss[]>([])
   if (!m) return <Wait />; const r = rounds[i]; if (!q || !r) return <None id={t!.id} />
   return <Pass key={i} q={q} way={r[2]} tid={t!.id} kit={kitOf(ix.teams.find(x => x.id === t!.id)!.kit)} at={`Link ${i + 1} of ${rounds.length}`} total={sum.current} done={(pts, seen) => { sum.current += pts; if (pts < 100) miss.current.push({ q: `${q.m.n[r[0]]} to ${q.m.n[r[1]]}`, a: seen }); if (i + 1 >= rounds.length) end({ score: sum.current, of: rounds.length * 100, what: 'points', missed: miss.current }); else setI(i + 1) }} last={i + 1 >= rounds.length} />
 }
@@ -86,7 +88,7 @@ const span = (q: Squads, i: number) => { const y = (q.years.get(i) ?? []).slice(
 
 /* ------------------------------------------------------------------ spot the impostor */
 export function ImpostorGame({ t, ix, end }: P) {
-  const m = useLoad<Mates>('m/' + t!.id), rounds = useMemo(() => m && m !== 'error' ? impostors(new Squads(m)) : null, [m]), [i, setI] = useState(0), [ans, setAns] = useState<number | null>(null), n = useRef(0), miss = useRef<Miss[]>([]), kit = kitOf(ix.teams.find(x => x.id === t!.id)!.kit), r = rounds?.[i]
+  const m = useMates(t!.id), rounds = useMemo(() => m && m !== 'error' ? impostors(new Squads(m)) : null, [m]), [i, setI] = useState(0), [ans, setAns] = useState<number | null>(null), n = useRef(0), miss = useRef<Miss[]>([]), kit = kitOf(ix.teams.find(x => x.id === t!.id)!.kit), r = rounds?.[i]
   const say = (k: number) => { if (ans != null || !r) return; const ok = k === r.bad; setAns(k); record({ id: `${t!.id}:g:${r.y}:imp:${norm(r.who[r.bad])}` }, ok); if (ok) { n.current++; cheer(document.querySelectorAll('.five button')[k]) } else { groan(); miss.current.push({ q: `Not at the club in ${r.n}`, a: r.who[r.bad] }) } }
   useEffect(() => { const f = (e: KeyboardEvent) => { const k = +e.key; if (k >= 1 && k <= 5) say(k - 1) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) })
   if (!m) return <Wait />; if (!r || rounds!.length < 4) return <None id={t!.id} />
@@ -111,9 +113,9 @@ export function ReliveGame({ t, ix, end }: P) {
 }
 
 /* ------------------------------------------------------------------ match them up */
-export function PairsGame({ t, ix, end }: P) {
-  const lite = ix.teams.find(x => x.id === t!.id)!, book = useLoad<Book>(lite.gs ? 'g/' + lite.id : null), sets = useMemo(() => lite.gs && !book ? null : pairSets(t!, book && book !== 'error' ? book : null).slice(0, 3), [book]), [i, setI] = useState(0), n = useRef(0), miss = useRef<Miss[]>([])
-  if (!sets) return <Wait />; const s = sets[i]; if (!s) return <None id={t!.id} />
+export function PairsGame({ t: whole, te: t, ix, end }: P) {
+  const lite = ix.teams.find(x => x.id === t!.id)!, book = useBook(lite.gs ? lite.id : null), sets = useMemo(() => lite.gs && !book ? null : pairSets(t!, book && book !== 'error' ? book : null).slice(0, 3), [book]), [i, setI] = useState(0), n = useRef(0), miss = useRef<Miss[]>([])
+  if (!sets) return <Wait />; const s = sets[i]; if (!s) return <None id={whole!.id} />
   return <Match key={i} s={s} at={`Set ${i + 1} of ${sets.length}`} last={i + 1 >= sets.length} tid={t!.id} done={(k, m) => { n.current += k; miss.current.push(...m); if (i + 1 >= sets.length) end({ score: n.current, of: sets.length * 6, what: 'matched first time', missed: miss.current }); else setI(i + 1) }} />
 }
 function Match({ s, at, last, tid, done }: { s: { id: string; t: string; l: string[]; r: string[] }; at: string; last: boolean; tid: string; done: (n: number, m: Miss[]) => void }) {
@@ -128,7 +130,7 @@ function Match({ s, at, last, tid, done }: { s: { id: string; t: string; l: stri
 }
 
 /* ------------------------------------------------------------------ the course */
-export function useStages({ t, ix }: Pick<P, 't' | 'ix'>) { const lite = ix.teams.find(x => x.id === t!.id)!, book = useLoad<Book>(lite.gs ? 'g/' + lite.id : null); return useMemo(() => lite.gs && !book ? null : stages(t!, lite, ix, book && book !== 'error' ? book : null), [book, t]) }
+export function useStages({ t, ix }: Pick<P, 't' | 'ix'>) { const lite = ix.teams.find(x => x.id === t!.id)!, e = useContext(EraCtx), book = useBook(lite.gs ? lite.id : null); return useMemo(() => lite.gs && !book ? null : stages(t!, lite, ix, book && book !== 'error' ? book : null).map(x => x.era ? x : { ...x, qs: eraQs(x.qs, e) }).filter(x => x.qs.length > 2), [book, t, e]) }
 export function LearnGame(p: P) {
   const all = useStages(p), s = useSave(), id = query('s'), box = (q: string) => s.facts[q]?.[0] ?? 0, st = all?.find(x => x.id === id)
   if (!all) return <Wait />; if (!all.length) return <None id={p.t!.id} />

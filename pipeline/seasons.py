@@ -6,6 +6,8 @@ OUT = os.path.join(wiki.HERE, '..', 'public', 'data')
 RAW = os.path.join(wiki.CACHE, 'raw')
 C = lambda k, n, u: dict(k=k, n=n, u=u)
 
+# People listed under more than one name in the sources.
+SAME = {'Akeem Olajuwon': 'Hakeem Olajuwon', 'Lew Alcindor': 'Kareem Abdul-Jabbar', 'Chris Jackson': 'Mahmoud Abdul-Rauf', 'Lloyd Free': 'World B. Free', 'Enes Kanter': 'Enes Freedom', 'Enes Kanter Freedom': 'Enes Freedom', 'Ron Artest': 'Metta World Peace', 'Metta Sandiford-Artest': 'Metta World Peace', 'Nene Hilario': 'Nene', 'Maybyner Hilario': 'Nene', 'Walt Hazzard': 'Mahdi Abdul-Rahman', 'Keith Wilkes': 'Jamaal Wilkes'}
 class Season:
     """One team, one season. People, opponents and competitions are stored once and pointed at by number."""
     def __init__(s, y, n): s.y, s.n, s.c, s.o, s.p, s.g, s.st, s.st2, s.x, s._p = y, n, [], [], [], [], {}, {}, {}, {}
@@ -14,6 +16,7 @@ class Season:
         return l.index(v)
     def who(s, key, name, pos='', no=0):
         name = re.sub(r'^([A-Z])\. ?([A-Z])\.? (?=[A-Z])', r'\1.\2. ', name)
+        name = SAME.get(name, name); key = T.key(name) if name in SAME.values() else key
         i = s._p.get(key)
         if i is None: i = s._p[key] = len(s.p); s.p.append([name, pos, no])
         else:
@@ -44,7 +47,7 @@ def summary(s, main, tops, only=False):
     gs = [g for g in s.g if main(s.c[g[1]]) and g[5] is not None]; r = collections.Counter(res(g) for g in gs); out = dict(y=s.y, n=s.n, w=r['W'], d=r['D'], l=r['L'])
     if r['O']: out['o'] = r['O']
     if gs and all(isinstance(g[k], int) for g in gs for k in (5, 6)): out.update(gf=sum(g[5] for g in gs), ga=sum(g[6] for g in gs))
-    h = ''.join(k for k, ok in (('l', sum(1 for g in s.g if len(g) > 7 and g[7].get('l')) >= 1), ('p', bool(s.st)), ('s', any(len(g) > 7 and g[7].get('s') for g in s.g)), ('g', len(s.g) > 4)) if ok)
+    h = ''.join(k for k, ok in (('l', sum(1 for g in s.g if len(g) > 7 and g[7].get('l')) >= 1), ('p', bool(s.st)), ('r', bool(s.x.get('r'))), ('s', any(len(g) > 7 and g[7].get('s') for g in s.g)), ('g', len(s.g) > 4)) if ok)
     if h: out['h'] = h
     tot = collections.defaultdict(lambda: [0] * 12); part = getattr(s, 'part', False)      # some cups are missing from the player table, so only the league counts are complete
     for c, t in s.st.items():
@@ -72,19 +75,55 @@ def write(tid, kind, cols, seasons, main, tops, big, extra=None, src=(), limit=9
         t = ready[id(s)]
         if size and size + len(t) > limit: flush()
         row = summary(s, main, tops, kind != 'football'); row.update((extra or {}).get(s.y, {})); row['f'] = n; rows.append(tidy(row)); chunk[s.y] = t; size += len(t)
-    flush(); mates(tid, seasons)
+    flush(); mates(tid, seasons); numbers(tid, kind, cols, more.get('cols2'), seasons, main)
     if rows: json.dump(dict(k=kind, cols=cols, s=rows, src=list(src), **more), open(os.path.join(OUT, 'g', tid + '.json'), 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     return len(rows), sum(len(s.g) for s in seasons)
 def mates(tid, seasons):
     """public/data/m/<team>.json: every season's players, with the names stored once."""
     ys, at, first = {}, {}, {}      # one spelling for each person: B.J. and B. J. are the same man
     for s in sorted(seasons, key=lambda s: s.y):
-        on = {i for t in s.st.values() for i, v in t.items() if (v[0] or 0) > 0 or any(v[1:])} | {i for t in s.st2.values() for i in t} | {i for g in s.g if len(g) > 7 for k in ('l', 'b') for i in g[7].get(k) or []}
+        on = {i for t in s.st.values() for i, v in t.items() if (v[0] or 0) > 0 or any(v[1:])} | {i for t in s.st2.values() for i in t} | {i for g in s.g if len(g) > 7 for k in ('l', 'b') for i in g[7].get(k) or []} | set(s.x.get('r') or ())
         on = {s.p[i][0] for i in on if s.p[i][0] and s.p[i][0] != '?'}
         if len(on) < 8: continue
         ys[s.y] = [s.n, *sorted({at.setdefault(first.setdefault(T.key(n) or n, n), len(at)) for n in sorted(on)})]
     f = os.path.join(OUT, 'm', tid + '.json'); os.makedirs(os.path.dirname(f), exist_ok=True)
     if len(ys) >= 6: json.dump(dict(n=list(at), y=ys), open(f, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+    elif os.path.exists(f): os.remove(f)
+EURO = re.compile(r"Champions League|European Cup|Europa|UEFA Cup|Cup Winners|Fairs Cup|Conference League|Libertadores|Sudamericana|CAF |AFC |CONCACAF|Champions Cup")
+def numbers(tid, kind, cols, cols2, seasons, main):
+    """public/data/p/<team>.json: each player's numbers season by season, for the games built on statistics."""
+    po = lambda c: c == 'Playoffs'; notpo = lambda c: c != 'Playoffs'
+    plan = {'football': [('League', 'st', main), ('Europe', 'st', EURO.search)], 'nation': [('Internationals', 'st', bool)], 'cricket': [(n, 'st', lambda c, n=n: c == n) for n in ('Test matches', 'One-day internationals', 'Twenty20 internationals')], 'racing': [('Races', 'st', bool)],
+            'basketball': [('Regular season', 'st', notpo), ('Playoffs', 'st', po)], 'american-football': [('Regular season', 'st', notpo), ('Playoffs', 'st', po)], 'hockey': [('Skaters', 'st', notpo), ('Goalkeepers', 'st2', notpo), ('Playoffs', 'st', po)], 'baseball': [('Hitters', 'st', notpo), ('Pitchers', 'st2', notpo)]}.get(kind, [])
+    skip = {'min', 'rc', 'ab', 'ip', 'er', 'ga', 'pim'}; at, names, pos, sets, yr = {}, [], [], [], {}
+    for n, src, ok in plan:
+        cs = (cols2 if src == 'st2' else cols) or []; keep = [k for k, c in enumerate(cs) if c['k'] not in skip and (kind != 'nation' or c['k'] == 'g')]; ys = {}      # caps are only partly on file for nations, goals are complete
+        ab = [next((k for k, c in enumerate(cs) if c['k'] == x), None) for x in ('h', 'ab')] if n == 'Hitters' else None
+        for s in seasons:
+            tot = {}
+            for ci, t in getattr(s, src).items():
+                if not ok(s.c[ci]): continue
+                for i, v in t.items():
+                    a = tot.setdefault(i, [None] * len(cs))
+                    for k, x in enumerate(v[:len(cs)]):
+                        if x is not None: a[k] = (a[k] or 0) + x
+            rows = []
+            for i, a in tot.items():
+                who = s.p[i][0]
+                if not who or who == '?' or not any(a[k] for k in keep): continue
+                key = T.key(who) or who
+                if key not in at: at[key] = len(names); names.append(who); pos.append(s.p[i][1] or '')
+                elif not pos[at[key]] and s.p[i][1]: pos[at[key]] = s.p[i][1]
+                if kind == 'basketball' and a[0]:
+                    for j, k in ((7, 1), (8, 2), (9, 3)):
+                        if a[k] is not None and a[1] is not None: a[j] = round(a[k] / a[0], 1)
+                row = [at[key]] + [round(a[k], 1) if isinstance(a[k], float) else a[k] for k in keep]
+                if ab: row.append(round(a[ab[0]] / a[ab[1]], 3) if (a[ab[1]] or 0) >= 200 else None)
+                rows.append(row)
+            if rows: ys[s.y] = rows; yr[s.y] = s.n
+        if ys: sets.append(dict(n=n, cols=[cs[k] for k in keep] + ([C('avg', 'Batting average', 'batting average')] if ab else []), y=ys))
+    f = os.path.join(OUT, 'p', tid + '.json'); os.makedirs(os.path.dirname(f), exist_ok=True)
+    if len(yr) >= 4: json.dump(tidy(dict(k=kind, n=names, p=pos, y=yr, sets=sets)), open(f, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     elif os.path.exists(f): os.remove(f)
 def run(tid):
     """The longest unbroken run of years with a proper squad on file. Naming who was not there needs one."""
@@ -134,5 +173,5 @@ if __name__ == '__main__':
         b = json.load(open(f, encoding='utf8')); n = 0; num = 0
         for k in {x['f'] for x in b['s']}:
             for y in json.load(open(os.path.join(OUT, 'g', '%s.%d.json' % (t['id'], k)), encoding='utf8')).values(): n += len(y['g']); num += sum(1 for g in y['g'] if isinstance(g[5], int) and isinstance(g[6], int))
-        t['gs'] = [len(b['s']), n, ''.join(sorted(set(''.join(x.get('h', '') for x in b['s'])))) + ('n' if num > 40 else '') + ('' if run(t['id']) is None else ('m' if linked(t['id']) else '') + ('i' if run(t['id']) > 11 else ''))]
+        t['gs'] = [len(b['s']), n, ''.join(sorted(set(''.join(x.get('h', '') for x in b['s'])))) + ('n' if num > 40 else '') + ('v' if os.path.exists(os.path.join(OUT, 'p', t['id'] + '.json')) else '') + ('' if run(t['id']) is None else ('m' if linked(t['id']) else '') + ('i' if run(t['id']) > 11 else ''))]
     json.dump(ix, open(p, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':')); print('games in all', sum(t.get('gs', [0, 0])[1] for t in ix['teams']))

@@ -2,11 +2,15 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { cap, fmt, kitOf, load, loadSport, nick, span, terms, SPORTS, sportKit, sportName, surname, the, themeFor, useLoad, type Board, type Index, type Lite, type Sport, type SportData, type Team } from './data'
 import { Crowd, hasGL, VIEWS } from './crowd'
 import { MODES, sportModes, teamModes, useCount, type ModeId } from './games'
+import { decadesOf, EraScarf, useEra } from './era'
 import { Jump, Trail, up } from './nav'
 import { seasonFacts, Seasons } from './season'
-import { bank, listYears, nameLists, norm, pick, seeded, shuffle } from './quiz'
+import { dareTo, dayMode } from './link'
+import { bank, hash, listYears, nameLists, norm, pick, seeded, shuffle } from './quiz'
 import { Live, Rail, Shirt, type LiveApi } from './shirt'
 import { known, setLast, setName, streak, today, useSave, wipe } from './store'
+import type { Book } from './seasons'
+import { eraName, fitEra } from './stats'
 import { Browse, Fit, go, league, Link, plural, useTitle, useWall, where } from './ui'
 
 /** What hangs on the rail: one team from every sport, then a second from every sport, drawn fresh on each visit. */
@@ -67,9 +71,11 @@ function ListItem({ l, sp, best }: { l: SportData['lists'][0]; sp: string; best?
     {open && <div className="tablewrap"><table><tbody>{rows.map((x, i) => <tr key={i}><td className="n">{l.kind === 'year' ? x.k : i + 1}</td><th>{x.a}</th>{x.v != null && <td className="n">{fmt(x.v, 'x')}</td>}{(x.x ?? []).map(([a, b]) => <td key={a}><small>{a}</small> {b}</td>)}</tr>)}</tbody></table><p className="src">From Wikipedia, "{l.src}".</p></div>}</li>
 }
 
-const DEEP: ModeId[] = ['seasons', 'lineup', 'relive', 'score', 'when'], STUDY: ModeId[] = ['learn', 'story', 'timeline', 'pairs', 'chain', 'impostor']
-/** Which teams or sports can play a game, from the index alone. */
-const fits = (m: ModeId) => (t: Lite) => m === 'chain' ? !!t.gs?.[2].includes('m') : m === 'impostor' ? !!t.gs?.[2].includes('i') : m === 'relive' ? !!t.gs?.[2].includes('n') && t.kd !== 'person' : STUDY.includes(m) ? t.kd !== 'person' : m === 'lineup' ? !!t.gs?.[2].includes('l') || t.lg === 'nfl' : m === 'score' ? !!t.gs?.[2].includes('n') : m === 'when' ? (t.gs?.[0] ?? 0) > 7 : m === 'seasons' ? !!t.gs : m === 'sheet' ? !!t.sq : m === 'quiz' || m === 'names' ? true : t.kd !== 'person' && t.pc >= 12
+/** The games, in the order people look for them. */
+const SETS: [string, ModeId[]][] = [['Learn the team', ['learn', 'story', 'timeline', 'pairs', 'seasons']], ['Know the numbers', ['stats', 'draw', 'race', 'whose', 'over', 'curve', 'blind', 'higher', 'order', 'number']], ['Know the names', ['names', 'hot', 'deep', 'who', 'chain', 'four', 'impostor', 'sheet']], ['Play for a score', ['perfect', 'fifteen', 'spin', 'bingo', 'zero', 'fake', 'last', 'quiz', 'sudden']], ['Real games', ['today', 'lineup', 'score', 'relive', 'when']]]
+const SPORTY: ModeId[] = ['perfect', 'path', 'mystery', 'grid', 'groups', 'shirt', 'map'], TEAMY = SETS.flatMap(s => s[1])
+/** Which teams can play a game, from the index alone. */
+const fits = (m: ModeId) => (t: Lite) => teamModes(t).includes(m)
 const SPORTWIDE: Partial<Record<ModeId, string[]>> = { path: ['football', 'basketball', 'american-football', 'baseball', 'hockey'], grid: ['football', 'basketball', 'american-football', 'baseball', 'hockey'], groups: ['football', 'basketball', 'american-football', 'baseball', 'hockey'], mystery: ['football', 'basketball', 'american-football', 'hockey'], shirt: ['football', 'basketball', 'american-football', 'baseball', 'hockey', 'f1', 'cricket', 'rugby'], map: ['football', 'basketball', 'american-football', 'baseball', 'hockey'] }
 /** Every game in one place. Pick a game first, then who to play it with. */
 export function Games({ mode }: { mode?: ModeId; browse: () => void }) {
@@ -78,23 +84,32 @@ export function Games({ mode }: { mode?: ModeId; browse: () => void }) {
   if (!I || !kit || !mine) return <main className="wide"><p className="lead">Getting the kit out.</p></main>
   if (mode) { const wide = SPORTWIDE[mode], ok = fits(mode); return <main className="wide gamepick"><Trail steps={[['Games', '/games'], [MODES[mode].n]]} /><h1 className="disp verdict">{MODES[mode].n}</h1><p className="facts">{MODES[mode].d} {wide ? 'Pick a sport.' : 'Pick a team.'}</p>{wide ? <ul className="sports wallsports">{SPORTS.filter(x => wide.includes(x.id)).map(x => <li key={x.id}><Link to={`/play/${mode}/s/${x.id}`}><Shirt kit={sportKit(x.id)} w={140} shadow={.2} /><b>{x.n}</b></Link></li>)}</ul> : <>{ok(mine) && <p className="row"><Link to={`/play/${mode}/t/${mine.id}`} className="go">Play it with {the({ n: mine.n, lg: mine.lg })}</Link></p>}<div className="sbox roomy inpage"><Browse ix={I} only={ok} open={to => go(to.startsWith('/t/') ? `/play/${mode}${to}` : to)} /></div></>}</main> }
   return <main className="gamespage"><section className="team-hero"><div className="in"><Trail steps={[['Home', '/'], ['Games']]} /><div className="th"><div className="stage"><Live kit={kit} api={live} turned /></div><div className="tplay"><h1 className="disp verdict">{ALL.length} ways to play</h1>
-    {([['Learn a team', STUDY], ['From real games', DEEP], ['About one team', ['quiz', 'names', 'sheet', 'higher', 'order', 'who', 'number', 'sudden']], ['Across a whole sport', ['path', 'mystery', 'grid', 'groups', 'shirt', 'map']]] as [string, ModeId[]][]).map(([h, ms]) => <div key={h} className="wayset" onPointerOver={e => { const m = (e.target as HTMLElement).closest('a')?.hash.split('/').pop() as ModeId; if (m && m in MODES) setAt(m) }} onFocus={e => { const m = (e.target as HTMLElement).closest('a')?.hash.split('/').pop() as ModeId; if (m && m in MODES) setAt(m) }}><h2 className="lab">{h}</h2><ul className="waylist">{ms.map(m => <Way key={m} to={`/games/${m}`} m={m} />)}</ul></div>)}</div></div></div></section></main>
+    {([...SETS, ['Across a whole sport', SPORTY]] as [string, ModeId[]][]).map(([h, ms]) => <div key={h} className="wayset" onPointerOver={e => { const m = (e.target as HTMLElement).closest('a')?.hash.split('/').pop() as ModeId; if (m && m in MODES) setAt(m) }} onFocus={e => { const m = (e.target as HTMLElement).closest('a')?.hash.split('/').pop() as ModeId; if (m && m in MODES) setAt(m) }}><h2 className="lab">{h}</h2><ul className="waylist">{ms.map(m => <Way key={m} to={`/games/${m}`} m={m} />)}</ul></div>)}</div></div></div></section></main>
 }
-const ALL: ModeId[] = [...STUDY, ...DEEP, 'quiz', 'names', 'sheet', 'higher', 'order', 'who', 'number', 'sudden', 'path', 'mystery', 'grid', 'groups', 'shirt', 'map']
+const end = (s: string) => /[?.!]$/.test(s) ? s : s + '.'
+/** One game a day for each team, the same for everybody who follows it. */
+function DayCard({ id, lite, ms }: { id: string; lite: Lite; ms: ModeId[] }) {
+  const d = today(), m = dayMode(ms, id, d, hash), s = useSave(), done = s.best[`day:${id}:${d}`], now = new Date()
+  return <Link to={dareTo(m, 't', id, { seed: d, day: d })} className="daycard"><time dateTime={d}>{now.getDate()}<small>{now.toLocaleDateString('en-GB', { month: 'short' })}</small></time><span><b>Today's {nick(lite)} game</b>{done == null ? `${end(MODES[m].n)} Everyone gets the same one, until midnight.` : `${end(MODES[m].n)} A new game at midnight.`}</span>{done != null && <em>{done}{done <= 100 ? '%' : ''}</em>}</Link>
+}
+const ALL: ModeId[] = [...new Set([...TEAMY, ...SPORTY])]
 
 export function TeamPage({ id }: { id: string }) {
   const ix = useLoad<Index>('index'), t = useLoad<Team>('t/' + id), s = useSave(), lite = ix && ix !== 'error' ? ix.teams.find(x => x.id === id) : undefined, kit = lite ? kitOf(lite.kit) : null; useWall(kit); useTitle(lite?.n ?? 'Team')
   useEffect(() => { if (lite) setLast(lite.id) }, [lite?.id])
   const more = seasonFacts(id)
-  const info = useMemo(() => t && t !== 'error' && ix && ix !== 'error' ? { ms: teamModes(t, ix), n: bank(t, ix.teams, seeded(1)).length } : null, [t, ix])
+  const info = useMemo(() => t && t !== 'error' && ix && ix !== 'error' ? { ms: teamModes(lite!), n: bank(t, ix.teams, seeded(1)).length } : null, [t, ix])
+  const any = useMemo(() => lite ? pick(teamModes(lite).filter(m => !['learn', 'seasons', 'names', 'story'].includes(m))) : 'quiz', [lite]), bk = useLoad<Book>(lite?.gs ? 'g/' + id : null), has = useMemo(() => !lite || lite.gs && !bk ? [] : decadesOf(t && t !== 'error' ? t : null, bk && bk !== 'error' ? bk : null), [t, bk, lite]), chosen = useEra(), era = useMemo(() => fitEra(chosen, has), [chosen, has])
   if (t === 'error' || ix && !lite) return <main className="wide"><h1 className="q">There is no file for that team.</h1><button className="go" onClick={() => go('/')}>Back to the rail</button></main>
   if (!lite || !kit) return <main className="wide"><p className="lead">Getting the kit out.</p></main>
   const have = known(s, id), tt = t as Team | null, top = tt?.honours.slice(0, 2) ?? []
   return <main><section className="team-hero"><Banner kit={kit} name={lite.n} signs={[nick(lite), tt?.info?.founded ? `since ${tt.info.founded}` : '', lite.kd === 'person' ? '' : tt?.info?.nick?.[0] ?? '']} /><div className="in">
       <div className="th"><div className="stage"><Live kit={kit} print={{ name: lite.kd === 'person' ? surname(lite.n) : lite.s, number: tt?.info?.founded ? String(tt.info.founded).slice(2) : 1 }} /></div>
-        <div className="tplay" id="play" data-j="Play"><Trail steps={[up(lite)[0], [lite.n]]} />{info && tt && <><p className="facts">{sum(tt, lite)}</p><p className="row start">{info.ms.includes('learn') && <Link to={`/play/learn/t/${id}`} className="go">{have ? 'Carry on the course' : 'Learn it from the start'}</Link>}<Link to={`/play/quiz/t/${id}`} className={info.ms.includes('learn') ? 'tape btn' : 'go'}>Quick quiz</Link><button className="plain" onClick={() => document.getElementById(lite.gs ? 'seasons' : 'story')?.scrollIntoView({ behavior: 'smooth' })}>{lite.gs ? 'Look through the seasons' : 'Read the story'}</button></p>
+        <div className="tplay" id="play" data-j="Play"><Trail steps={[up(lite)[0], [lite.n]]} />{info && tt && <><p className="facts">{sum(tt, lite)}</p><p className="row start">{info.ms.includes('learn') && <Link to={`/play/learn/t/${id}`} className="go">{have ? 'Carry on the course' : 'Learn it from the start'}</Link>}<Link to={`/play/quiz/t/${id}`} className={info.ms.includes('learn') ? 'tape btn' : 'go'}>Quick quiz</Link><Link to={`/play/${any}/t/${id}`} className="tape btn">Surprise me</Link><button className="plain" onClick={() => document.getElementById(lite.gs ? 'seasons' : 'story')?.scrollIntoView({ behavior: 'smooth' })}>{lite.gs ? 'Look through the seasons' : 'Read the story'}</button></p>
           <div className="know"><p><b>{have}</b> of {info.n} facts learned{more > 0 && <>, and <b>{more}</b> from the match records</>}</p><span><i style={{ width: `${Math.min(100, have / info.n * 100)}%` }} /></span></div>
-          {[['Learn it', info.ms.filter(m => STUDY.includes(m) && m !== 'learn')], ['Test yourself', info.ms.filter(m => !DEEP.includes(m) && !STUDY.includes(m) && m !== 'quiz')], ['Real games', info.ms.filter(m => DEEP.includes(m))]].map(([h, ms]) => ms.length > 0 && <div key={h as string} className="wayset"><h2 className="lab">{h as string}</h2><ul className="waylist">{(ms as ModeId[]).map(m => <Way key={m} to={`/play/${m}/t/${id}`} m={m} best={s.best[`${m}:t:${id}`]} />)}</ul></div>)}</>}</div></div></div></section>
+          <DayCard id={id} lite={lite} ms={info.ms} />
+          {has.length > 1 && <div className="erapick"><h2 className="lab">Your eras</h2><p>{era.length ? `Every game below sticks to ${eraName(era)}.` : 'Tap the decades you know. Every game below sticks to them.'}</p><EraScarf has={has} on={era} /></div>}
+          {SETS.map(([h, l]) => [h, l.filter(m => info.ms.includes(m) && m !== 'learn' && m !== 'quiz')] as const).map(([h, ms]) => ms.length > 0 && <div key={h as string} className="wayset"><h2 className="lab">{h as string}</h2><ul className="waylist">{(ms as ModeId[]).map(m => <Way key={m} to={`/play/${m}/t/${id}`} m={m} best={s.best[`${m}:t:${id}`]} />)}</ul></div>)}</>}</div></div></div></section>
     <Jump name={nick(lite)} dep={tt ? id : ''} />{lite.gs && <Seasons id={id} lite={lite} />}{tt && <File t={tt} kit={kit} lite={lite} top={top} />}</main>
 }
 // The trophies people ask about first. Anything else keeps the order of the source article.

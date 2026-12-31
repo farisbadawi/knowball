@@ -1,6 +1,6 @@
 /** Season files: every game, line-up and player line, and the questions made from them. */
 import { fmt, load, surname, the, type Col, type Lite } from './data'
-import { nearNumbers, norm, pick, poss, shuffle, type NameList, type Q, type Rnd } from './quiz'
+import { nearNumbers, norm, pick, poss, shuffle, type NameList, type Q, type Rnd, roll } from './quiz'
 
 export type Extra = {
   l?: number[]; f?: string; k?: number; b?: number[]; s?: [number, number | string, number, number][]; t?: [number, string, number?][]; a?: number; m?: string; p?: string; pw?: 0 | 1
@@ -35,9 +35,9 @@ export const story = (t: Lite, y: Year, g: Game) => {
 
 /** How much a game matters, so finals come up more than a wet Tuesday in October. */
 export const weight = (y: Year, g: Game) => { const r = g[2], c = y.c[g[1]]; return (/^(the )?final$|super bowl|finals?,|world series|stanley cup final|nba finals/i.test(r) ? 9 : /semi|conference champ|league championship/i.test(r) ? 5 : /quarter|round of 16|last 16|divis/i.test(r) ? 3 : 1) * (/friendl|shield|super ?cup|supercopa|supercoppa|troph[ée]e|schild/i.test(c) ? .3 : /champions league$|european cup|world cup$|copa am|championship$/i.test(c) ? 1.8 : 1) }
-export const draw = <T,>(l: readonly T[], w: (x: T) => number, r: Rnd = Math.random) => { let n = l.reduce((a, x) => a + w(x), 0) * r(); for (const x of l) if ((n -= w(x)) <= 0) return x; return l[l.length - 1] }
+export const draw = <T,>(l: readonly T[], w: (x: T) => number, r: Rnd = roll) => { let n = l.reduce((a, x) => a + w(x), 0) * r(); for (const x of l) if ((n -= w(x)) <= 0) return x; return l[l.length - 1] }
 /** Recent years and winning years come up most. Every year can. */
-export const pickYears = (b: Book, n: number, ok: (s: Sum) => boolean = () => true, r: Rnd = Math.random) => {
+export const pickYears = (b: Book, n: number, ok: (s: Sum) => boolean = () => true, r: Rnd = roll) => {
   const out: Sum[] = [], pool = b.s.filter(ok), last = pool.at(-1)?.y ?? 0
   while (out.length < n && pool.length) { const s = draw(pool, x => (x.won?.length ? 3 : 1) * (last - x.y < 15 ? 3 : last - x.y < 40 ? 2 : 1), r); out.push(s); pool.splice(pool.indexOf(s), 1) }
   return out
@@ -45,7 +45,7 @@ export const pickYears = (b: Book, n: number, ok: (s: Sum) => boolean = () => tr
 
 const four = (right: string, wrong: string[], r: Rnd) => { const seen = new Set([norm(right)]), w: string[] = []; for (const x of wrong) if (x && !seen.has(norm(x)) && w.length < 3) { seen.add(norm(x)); w.push(x) } if (w.length < 3) return null; const o = shuffle([right, ...w], r); return { o, a: o.indexOf(right) } }
 /** Scores that could have happened. */
-export function scores(g: Game, r: Rnd = Math.random): string[] {
+export function scores(g: Game, r: Rnd = roll): string[] {
   const a = g[5] as number, b = g[6] as number, right = `${a}-${b}`, out = new Set<string>(), hi = a + b > 40, mid = !hi && a + b > 14
   for (let i = 0; i < 80 && out.size < 3; i++) {
     const j = () => hi ? Math.round((r() - .5) * (a + b > 150 ? 26 : 16)) : Math.floor(r() * (mid ? 7 : 4)) - (mid ? 3 : 1), x = r() < .3 ? b : Math.max(0, a + j()), y = r() < .3 && x !== b ? a : Math.max(0, b + j()), s = `${x}-${y}`
@@ -58,7 +58,7 @@ const dash = (f: string) => f.split('').join('-')
 const led = (k: Kind, c: Col) => k === 'football' || k === 'nation' ? c.k === 'g' ? 'top scorer' : c.k === 'a' ? 'top assister' : '' : k === 'racing' && c.k === 'w' ? '' : ''
 
 /** Every question one season can give. */
-export function seasonQs(t: Lite, b: Book, s: Sum, y: Year | null, r: Rnd = Math.random): Q[] {
+export function seasonQs(t: Lite, b: Book, s: Sum, y: Year | null, r: Rnd = roll): Q[] {
   const out: Q[] = [], T = the(t), P = poss(T), N = s.n, id = (k: string) => `${t.id}:g:${s.y}:${k}`, near = b.s.filter(x => x !== s && Math.abs(x.y - s.y) < 14)
   const add = (k: string, q: string, right: string, wrong: string[], why: string, print?: Q['print']) => { const o = four(right, wrong, r); if (o) out.push({ id: id(k), q, ...o, why, topic: 'Records', tid: t.id, print }) }
   const rec = s.w == null ? '' : `${T.replace(/^the/, 'The')} won ${s.w}${s.d ? `, drew ${s.d}` : ''} and lost ${(s.l ?? 0) + (s.o ?? 0)} in ${N}.`, lg = s.lg && !/^(as the|with) /.test(s.lg) ? s.lg : ''

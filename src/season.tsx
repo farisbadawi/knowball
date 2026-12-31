@@ -1,5 +1,6 @@
 /** One season of one team: its place on the scarf, the side that played, every game and every player. And the games made from them. */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { TooFew, useBook } from './era'
 import { cheer, groan } from './crowd'
 import { fmt, kitOf, nick, surname, the, useLoad, type Index, type Lite } from './data'
 import { Field, type Man } from './field'
@@ -117,7 +118,7 @@ const param = (k: string) => new URLSearchParams(location.hash.split('?')[1]).ge
 type Got = { b: Book; ys: { s: Sum; y: Year }[] }
 /** Load some seasons to play with. A season in the address wins; then ones with facts due again; then the luck of the draw. */
 export function useYears(id: string | null, n: number, ok: (s: Sum) => boolean = () => true): Got | null {
-  const b = useLoad<Book>(id ? 'g/' + id : null), [got, set] = useState<Got | null>(null)
+  const whole = useLoad<Book>(id ? 'g/' + id : null), cut = useBook(id), b = param('y') ? whole : cut, [got, set] = useState<Got | null>(null)
   useEffect(() => {
     if (!id || !b || b === 'error') return; let on = true; const want = param('y'), one = want ? b.s.find(s => String(s.y) === want) : undefined, pre = id + ':g:', due = new Set(Object.entries(getSave().facts).filter(([k, f]) => k.startsWith(pre) && f[1] < Date.now()).map(([k]) => k.slice(pre.length).split(':')[0])), again = shuffle(b.s.filter(s => due.has(String(s.y)) && ok(s))).slice(0, Math.ceil(n / 3))
     const use = one ? [one] : [...again, ...pickYears(b, n, s => ok(s) && !again.includes(s))].slice(0, n)
@@ -130,7 +131,7 @@ export const yearQs = (lite: Lite, g: Got): Q[] => g.ys.flatMap(({ s, y }) => se
 export const mixQs = (qs: Q[], n: number) => { const by = new Map<string, Q[]>(); for (const q of shuffle(qs)) { const k = q.id.split(':g:')[1]?.replace(/^\d+:/, '').replace(/[\d-].*$/, '') ?? 'x'; by.set(k, [...by.get(k) ?? [], q]) } const ks = shuffle([...by.keys()]), out: Q[] = [], seen = new Set<string>(); while (out.length < n && by.size) for (const k of ks) { const l = by.get(k); if (!l) continue; const q = l.pop()!; if (!l.length) by.delete(k); if (!seen.has(q.id) && out.length < n) { seen.add(q.id); out.push(q) } } return shuffle(out) }
 
 export const Wait = () => <p className="lead">Getting the team sheets out.</p>
-export const None = ({ id }: { id: string }) => <section className="wide"><h2 className="q">There is not enough on file for this one.</h2><button className="go" onClick={() => go(`/t/${id}`)}>Back to the team</button></section>
+export const None = ({ id }: { id: string }) => <TooFew id={id} />
 /** The old flip board: two numbers, face down until you answer. */
 export const Flip = ({ v, up }: { v: number | string; up: boolean }) => <span className={'flap' + (up ? ' up' : '')}><i>?</i><b>{v}</b></span>
 

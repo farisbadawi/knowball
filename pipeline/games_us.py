@@ -6,6 +6,8 @@ rd = lambda f: csv.DictReader(open(os.path.join(RAW, f), encoding='utf8'))
 nn = lambda v: int(float(v)) if v not in (None, '', 'NA', 'nan') else 0
 back = lambda nm, y: y - 1
 same = lambda nm, y: y
+# the one NBA Cup game that counts for nothing in the table. No other game is played that day
+def cup(d): return 'NBA Cup final' if d in ('2023-12-09', '2024-12-17', '2025-12-16') else None
 def reg(c): return c in ('Regular season', 'ABA regular season')
 def series(s, comp='Playoffs'):
     """Name playoff games by series and game number when the source gives no round."""
@@ -57,7 +59,7 @@ def nba(r):
         for (t, gid), l in sorted(by.items(), key=lambda kv: str(kv[1][0]['game_date'])):
             a = l[0]
             if t != me or a['season_type'] not in (2, 3, 5) or a['team_score'] is None or not a['opponent_team_id'] or a['opponent_team_id'] > 30: continue
-            s = s or S.setdefault(y - 1, Season(y - 1, split(y - 1))); comp = {2: 'Regular season', 3: 'Playoffs', 5: 'Play-in'}[a['season_type']]; g = sch.get(gid) or {}; played = [p for p in l if (p['minutes'] or 0) > 0 or (p['points'] or 0) > 0]
+            s = s or S.setdefault(y - 1, Season(y - 1, split(y - 1))); g = sch.get(gid) or {}; comp = cup(str(a['game_date'])[:10]) or {2: 'Regular season', 3: 'Playoffs', 5: 'Play-in'}[a['season_type']]; played = [p for p in l if (p['minutes'] or 0) > 0 or (p['points'] or 0) > 0]
             P = lambda p: s.who(p['athlete_id'], p['athlete_display_name'], BPOS.get(p['athlete_position_abbreviation'], ''), nn(p['athlete_jersey']) if str(p['athlete_jersey'] or '').isdigit() else 0)
             for p in played: s.stat(comp, P(p), [1, p['points'], p['rebounds'], p['assists'], p['steals'], p['blocks'], p['three_point_field_goals_made']])
             st = sorted((p for p in l if p['starter']), key=lambda p: ['PG', 'SG', 'G', 'SF', 'F', 'PF', 'C'].index(p['athlete_position_abbreviation']) if p['athlete_position_abbreviation'] in BPOS else 3); top = []
@@ -77,7 +79,7 @@ def nba(r):
             for g in sch.values():
                 h, v = nn(g['home_id']), nn(g['away_id'])
                 if me not in (h, v) or g['season_type'] not in ('2', '3', '5') or g['status_type_completed'] != 'true' or g['game_date'] in have or max(h, v) > 30: continue
-                sd, od = ('home', 'away') if h == me else ('away', 'home'); s.game(g['game_date'], {'2': 'Regular season', '3': 'Playoffs', '5': 'Play-in'}[g['season_type']], '', g[od + '_display_name'], 0 if h == me else 1, nn(g[sd + '_score']), nn(g[od + '_score']))
+                sd, od = ('home', 'away') if h == me else ('away', 'home'); s.game(g['game_date'], cup(g['game_date'][:10]) or {'2': 'Regular season', '3': 'Playoffs', '5': 'Play-in'}[g['season_type']], '', g[od + '_display_name'], 0 if h == me else 1, nn(g[sd + '_score']), nn(g[od + '_score']))
         tot = nbatot(y).get(me) if s else None
         if tot:
             keep = s.st.pop(s.at(s.c, 'Regular season'), {})
@@ -143,6 +145,20 @@ def nflxi(s, y, a):
     if len(keep) == 11 and s.x.get('xi'):
         lay = lambda q: 0 if re.search(r'DE|DT|NT|^L?R?E$|DL', q[0] + q[1]) else 2 if re.search(r'CB|S$|DB|FS|SS', q[1] + ' ' + q[0]) else 1; keep.sort(key=lay)
         s.x['xi'].append(dict(n='Defence', l=[s.who(T.key(n), n, us.NP.get(ps, ps), no) for dp, ps, n, no in keep], q=[str(lay(k)) for k in keep]))
+def nflcode(a, y):
+    """Old rosters use the letters of the city at the time, and some letters were used by more than one team."""
+    W = {'ARI': [(1920, 1943, 'CHC'), (1945, 1959, 'CHC'), (1960, 1987, 'STL'), (1988, 1993, 'PHO'), (1994, 1998, 'ARI')], 'ATL': [(1966, 1998, 'ATL')], 'BAL': [(1996, 1998, 'BAL')], 'BUF': [(1960, 1998, 'BUF')], 'CAR': [(1995, 1998, 'CAR')], 'CHI': [(1922, 1959, 'CHB'), (1960, 1998, 'CHI')], 'CIN': [(1968, 1998, 'CIN')], 'CLE': [(1946, 1995, 'CLE')],
+         'DAL': [(1960, 1962, 'COW'), (1963, 1998, 'DAL')], 'DEN': [(1960, 1998, 'DEN')], 'DET': [(1930, 1933, 'POR'), (1934, 1998, 'DET')], 'GB': [(1921, 1998, 'GB')], 'TEN': [(1960, 1996, 'HOU'), (1997, 1998, 'TEN')], 'IND': [(1953, 1983, 'BAL'), (1984, 1998, 'IND')], 'JAX': [(1995, 1998, 'JAX')], 'KC': [(1960, 1962, 'TEX'), (1963, 1998, 'KC')],
+         'LV': [(1960, 1981, 'OAK'), (1982, 1994, 'RAI'), (1995, 1998, 'OAK')], 'LAC': [(1961, 1998, 'SD')], 'LAR': [(1937, 1945, 'CLE'), (1946, 1949, 'RAM'), (1950, 1959, 'LA'), (1960, 1960, 'RAM'), (1961, 1981, 'LA'), (1982, 1994, 'RAM'), (1995, 1998, 'STL')], 'MIA': [(1966, 1998, 'MIA')], 'MIN': [(1961, 1998, 'MIN')], 'NE': [(1960, 1970, 'BOS'), (1971, 1998, 'NE')],
+         'NO': [(1967, 1998, 'NO')], 'NYG': [(1925, 1926, 'NY'), (1927, 1928, 'NYG'), (1929, 1945, 'NY'), (1946, 1951, 'NYG'), (1952, 1959, 'NY'), (1960, 1998, 'NYG')], 'NYJ': [(1960, 1962, 'NYT'), (1963, 1998, 'NYJ')], 'PHI': [(1933, 1942, 'PHI'), (1944, 1998, 'PHI')], 'PIT': [(1933, 1942, 'PIT'), (1945, 1998, 'PIT')], 'SF': [(1946, 1998, 'SF')], 'SEA': [(1976, 1998, 'SEA')], 'TB': [(1976, 1998, 'TB')], 'WAS': [(1932, 1936, 'BOS'), (1937, 1998, 'WAS')]}
+    return next((c for f, t, c in W[a] if f <= y <= t), None)
+RP = {'OL': 'Offensive line', 'DL': 'Defensive line', 'DB': 'Defensive back', 'LB': 'Linebacker', 'RB': 'Running back', 'WR': 'Wide receiver', 'TE': 'Tight end', 'QB': 'Quarterback', 'K': 'Kicker', 'P': 'Punter', 'SPEC': 'Special teams'}
+@functools.lru_cache(None)
+def nflold(y):
+    out = collections.defaultdict(list); p = os.path.join(RAW, 'nfl_ro_%d.csv' % y)
+    for g in csv.DictReader(open(p, encoding='utf8')) if os.path.exists(p) else ():
+        if g['status'] not in ('CUT', 'NWT', 'RET') and g['full_name'].strip(): out[g['team']].append(g)
+    return out
 NCOL = ['passing_yards', 'passing_tds', 'rushing_yards', 'rushing_tds', 'receiving_yards', 'receiving_tds', 'receptions', 'def_sacks', 'def_interceptions']
 def nfl(r):
     a = r['short']; S = {}; old = N538.get(a, a); RND = {'WC': 'Wild card round', 'DIV': 'Divisional round', 'CON': 'Conference championship', 'SB': 'Super Bowl'}
@@ -169,6 +185,8 @@ def nfl(r):
         qb = g[me + '_qb_name']
         s.game(g['gameday'], 'Playoffs' if po else 'Regular season', RND.get(g['game_type'], 'Week ' + g['week']), nflname(v if h == a else h, y), 2 if g['location'] == 'Neutral' else 0 if h == a else 1, nn(g[me + '_score']), nn(g[you + '_score']), sp=P(0, qb, 'QB') if qb not in ('', 'NA') else None, q=top if len(top) == 6 else None, m=g[me + '_coach'], ot=1 if g['overtime'] == '1' else None)
     for y, s in S.items():
+        ro = nflold(y).get(nflcode(a, y), []) if y < 1999 else []
+        if len(ro) >= 14: s.x['r'] = list(dict.fromkeys(s.who(T.key(g['full_name']), g['full_name'].strip(), RP.get(g['position'], ''), nn(g['jersey_number']) or 0) for g in sorted(ro, key=lambda g: (list(RP).index(g['position']) if g['position'] in RP else 99, g['last_name']))))
         nflxi(s, y, a); series(s); s.g.sort(key=lambda g: g[0])
         for g in s.g:
             if g[2].startswith('Series'): g[2] = 'Super Bowl' if g[4] == 2 and y >= 1966 and g is s.g[-1] else ''

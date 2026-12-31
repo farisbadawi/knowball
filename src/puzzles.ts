@@ -1,13 +1,13 @@
 /** Builders for the puzzle modes. Pure functions, tested without a screen. */
 import type { Board, Career, Col, Lite, List, Team } from './data'
 import { fmt, the, surname } from './data'
-import { norm, pick, rankable, shuffle, type Rnd, scope } from './quiz'
+import { norm, pick, rankable, shuffle, type Rnd, scope, roll } from './quiz'
 
 const teamsOf = (c: Career) => new Set(c.path.map(p => p[0]))
 export type Cond = { label: string; club?: string; test: (c: Career) => boolean }
 export type Grid = { rows: Cond[]; cols: Cond[] }
 /** Three by three. Every square has at least two well known answers. */
-export function makeGrid(cs: Career[], r: Rnd = Math.random): Grid | null {
+export function makeGrid(cs: Career[], r: Rnd = roll): Grid | null {
   const by = new Map<string, Career[]>(); for (const c of cs) for (const t of teamsOf(c)) by.set(t, [...by.get(t) ?? [], c])
   const big = [...by].filter(([, l]) => l.length >= 12).sort((a, b) => b[1].length - a[1].length).slice(0, 34).map(([t]) => t)
   const club = (t: string): Cond => ({ label: t, club: t, test: c => c.path.some(p => p[0] === t) })
@@ -21,7 +21,7 @@ export function makeGrid(cs: Career[], r: Rnd = Math.random): Grid | null {
 }
 export type Group = { club: string; who: string[] }
 /** Four squads of four, where nobody fits two of them. */
-export function makeGroups(cs: Career[], r: Rnd = Math.random): Group[] | null {
+export function makeGroups(cs: Career[], r: Rnd = roll): Group[] | null {
   const star = cs.slice(0, 420), by = new Map<string, Career[]>(); for (const c of star) for (const t of teamsOf(c)) by.set(t, [...by.get(t) ?? [], c])
   const big = [...by].filter(([, l]) => l.length >= 8).map(([t]) => t)
   for (let k = 0; k < 400; k++) {
@@ -44,7 +44,7 @@ const ladderName = (t: Team, b: Board, c: Col) => b.id === 'opp' ? `Matches agai
 const verb = (u: string) => / a game$/.test(u) ? 'average' : /goals|tries|points|runs|touchdowns/.test(u) ? 'score' : /wickets/.test(u) ? 'take' : /caps|wins/.test(u) ? 'win' : /assists|appearances|saves/.test(u) ? 'make' : /games|matches|races/.test(u) ? 'play' : 'have'
 export const showV = (l: Ladder, v: number) => fmt(v, l.k)
 /** Items for the ordering game, each with a clear gap to the next. */
-export function makeOrder(ls: Ladder[], r: Rnd = Math.random, n = 5): { l: Ladder; rows: Pair[] } | null {
+export function makeOrder(ls: Ladder[], r: Rnd = roll, n = 5): { l: Ladder; rows: Pair[] } | null {
   for (let k = 0; k < 60; k++) {
     const l = pick(ls, r); if (!l) return null
     const rows: Pair[] = []; for (const x of shuffle(l.rows.slice(0, 30), r)) if (rows.length < n && rows.every(y => Math.abs(y.v - x.v) > Math.max(x.v, y.v) * .05 && y.n !== x.n)) rows.push(x)
@@ -54,7 +54,7 @@ export function makeOrder(ls: Ladder[], r: Rnd = Math.random, n = 5): { l: Ladde
 }
 export type Clue = { n: string; clues: string[] }
 /** Clues from hardest to easiest about one person in a team file. */
-export function clues(t: Team, r: Rnd = Math.random): Clue[] {
+export function clues(t: Team, r: Rnd = roll): Clue[] {
   const out: Clue[] = [], T = the(t)
   for (const b of t.boards) {
     if (b.what || b.rows.length < 8) continue
@@ -75,7 +75,7 @@ export function clues(t: Team, r: Rnd = Math.random): Clue[] {
 }
 /** Numbers to estimate, with the range to slide across. */
 export type Est = { q: string; v: number; min: number; max: number; k: string; unit: string; why: string }
-export function estimates(ls: Ladder[], t: Team | undefined, r: Rnd = Math.random): Est[] {
+export function estimates(ls: Ladder[], t: Team | undefined, r: Rnd = roll): Est[] {
   const out: Est[] = []
   for (const l of shuffle(ls, r).slice(0, 8)) for (const x of shuffle(l.rows.slice(0, 16), r).slice(0, 2)) { if (l.k === 'avg' || x.v < 6) continue; const top = Math.max(...l.rows.map(z => z.v)), step = top > 5000 ? 100 : top > 800 ? 10 : 1; out.push({ q: l.of ? `How many ${l.unit} did ${x.n} ${verb(l.unit)} ${l.of}?` : `${l.ask}. What is the number for ${x.n}?`, v: x.v, min: 0, max: Math.ceil(top * 1.35 / step) * step, k: l.k, unit: l.unit, why: `${x.n}: ${showV(l, x.v)} ${l.unit}.` }) }
   const v = t?.info?.venue; if (v?.cap) out.push({ q: `How many people fit in ${v.name}?`, v: v.cap, min: 0, max: 120000, k: 'x', unit: 'seats', why: `${v.name} holds ${v.cap.toLocaleString('en-US')}.` })
