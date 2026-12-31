@@ -9,7 +9,7 @@ export type Extra = {
 export type Game = [date: string, comp: number, round: string, opp: number, at: 0 | 1 | 2, us: number | string | null, them: number | string | null, x?: Extra]
 export type Year = { n: string; c: string[]; o: string[]; p: [string, string?, number?][]; g: Game[]; st?: Record<string, number[][]>; st2?: Record<string, number[][]>; xi?: { n: string; l: number[]; q: string[] }[] }
 export type Sum = { y: number; n: string; w?: number; d?: number; l?: number; o?: number; gf?: number; ga?: number; pos?: number; of?: number; pts?: number; lg?: string; won?: string[]; m?: string[]; t?: [number, string, number][]; lo?: 1; h?: string; f: number }
-export type Kind = 'football' | 'nation' | 'basketball' | 'american-football' | 'hockey' | 'baseball' | 'cricket' | 'racing' | 'rugby'
+export type Kind = 'tennis' | 'football' | 'nation' | 'basketball' | 'american-football' | 'hockey' | 'baseball' | 'cricket' | 'racing' | 'rugby'
 export type Book = { k: Kind; cols: Col[]; cols2?: Col[]; n1?: string; n2?: string; s: Sum[]; src: string[] }
 export const loadBook = (id: string) => load<Book>('g/' + id)
 export const loadYear = (id: string, s: Sum) => load<Record<string, Year>>(`g/${id}.${s.f}`).then(f => f[String(s.y)])

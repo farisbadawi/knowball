@@ -7,7 +7,7 @@ test('record books are clean: real names, years that exist, ranks in order', () 
   expect(withBooks.length).toBeGreaterThan(150)
   for (const t of withBooks) for (const l of t.lists!) {
     expect(l.rows.length, `${t.id} ${l.t}`).toBeGreaterThan(3)
-    for (const x of l.rows) { if (/[\d{}|[\]<>]/.test(x.a) || x.a.length < 4) throw Error(`${t.id} ${l.t}: ${x.a}`); if (l.kind === 'year') { const y = parseInt(x.k!); if (!(y > 1840 && y < 2028)) throw Error(`${t.id} ${l.t}: ${x.k}`) } }
+    for (const x of l.rows) { if ((l.how ? /[{}|[\]<>]/ : /[\d{}|[\]<>]/).test(x.a) || x.a.length < (l.how ? 3 : 4)) throw Error(`${t.id} ${l.t}: ${x.a}`); if (l.kind === 'year') { const y = parseInt(x.k!); if (!(y > 1840 && y < 2028)) throw Error(`${t.id} ${l.t}: ${x.k}`) } }
     if (l.kind === 'rank') l.rows.forEach((x, i) => { if (i && x.v! > l.rows[i - 1].v!) throw Error(`${t.id} ${l.t} is out of order at ${x.a}`) })
   }
 })

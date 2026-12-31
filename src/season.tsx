@@ -41,7 +41,7 @@ export function Seasons({ id, lite }: { id: string; lite: Lite }) {
     <div className="pickyr"><p><b className="disp">{s.n}</b></p><p className="say">{sums(b, s)}{s.won?.length ? ` Won: ${s.won.map(w => cup(w, s)).join(', ')}.` : ''}{best(b, s) ? ` ${best(b, s)}.` : ''}</p><Link to={`/t/${id}/${s.y}`} className="go">Open {s.n}</Link></div></div></section>
 }
 
-const FULL = { football: 'The team that started', nation: 'The team that started', basketball: 'The starting five', baseball: 'The starting nine', 'american-football': 'First choice', hockey: 'Best by position', cricket: 'The eleven, in batting order', racing: '', rugby: 'The team that started' }
+const FULL = { tennis: '', football: 'The team that started', nation: 'The team that started', basketball: 'The starting five', baseball: 'The starting nine', 'american-football': 'First choice', hockey: 'Best by position', cricket: 'The eleven, in batting order', racing: '', rugby: 'The team that started' }
 export const lineup = (b: Book, y: Year, g: Game): { men: Man[]; form?: string } | null => {
   const x = g[7]; if (!x?.l || x.l.length < 5) return null; const l = b.k === 'baseball' && x.sp != null && !x.f?.includes('1') ? [...x.l, x.sp] : x.l
   return { men: l.map((i, k) => ({ n: man(y, i), no: b.k === 'cricket' ? k + 1 : y.p[i][2], hint: b.k === 'cricket' ? `Number ${k + 1}` : b.k === 'baseball' ? SPOT[(x.f + 'P')[k]] : y.p[i][1] || 'Player', c: x.k === i })), form: b.k === 'baseball' && l !== x.l ? x.f + 'P' : x.f }

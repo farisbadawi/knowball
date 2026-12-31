@@ -261,7 +261,7 @@ def f1base():
     if not _f1:
         j = json.loads(zipfile.ZipFile(os.path.join(RAW, 'f1db.zip')).read('f1db.json')); _f1.update(j=j, d={d['id']: d for d in j['drivers']}, c={c['id']: c for c in j['constructors']}, gp={g['id']: g for g in j['grandsPrix']}, nat={c['id']: c['name'] for c in j['countries']})
     return _f1
-F1C = {'f1-ferrari': ['ferrari'], 'f1-mclaren': ['mclaren'], 'f1-mercedes': ['mercedes'], 'f1-red-bull': ['red-bull'], 'f1-williams': ['williams'], 'f1-alpine': ['alpine'], 'f1-aston-martin': ['aston-martin'], 'f1-racing-bulls': ['racing-bulls', 'toro-rosso', 'alphatauri'], 'f1-haas': ['haas'], 'f1-audi': ['audi'], 'f1-cadillac': ['cadillac'], 'f1-lotus': ['lotus'], 'f1-brabham': ['brabham'], 'f1-benetton': ['benetton'], 'f1-tyrrell': ['tyrrell']}
+F1C = {'f1-ferrari': ['ferrari'], 'f1-mclaren': ['mclaren'], 'f1-mercedes': ['mercedes'], 'f1-red-bull': ['red-bull'], 'f1-williams': ['williams'], 'f1-alpine': ['alpine'], 'f1-aston-martin': ['aston-martin'], 'f1-racing-bulls': ['racing-bulls', 'rb', 'toro-rosso', 'alphatauri'], 'f1-haas': ['haas'], 'f1-audi': ['audi'], 'f1-cadillac': ['cadillac'], 'f1-lotus': ['lotus'], 'f1-brabham': ['brabham'], 'f1-benetton': ['benetton'], 'f1-tyrrell': ['tyrrell']}
 def f1(r):
     F = f1base(); j = F['j']; nm = lambda i: F['d'][i]['name']; nat = lambda i: F['nat'].get(F['d'][i]['nationalityCountryId'], '')
     champs = {(s['year'], x['driverId']) for s in j['seasons'] for x in (s.get('driverStandings') or []) if x.get('championshipWon')}

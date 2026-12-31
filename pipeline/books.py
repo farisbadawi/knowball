@@ -224,6 +224,9 @@ def add(r, t):
     if ls: t['lists'] = ls
     c = captains(r)
     if len(c) >= 5 and len(c) > len(t.get('captains', [])): t['captains'] = c
+    if r['league'] == 'tennis': import tour; tour.add(r, t)
+    if r['league'] == 'f1': import racing; t['lists'] = racing.lists(r) + [l for l in ls if l['kind'] != 'year']
+    if not t.get('lists'): t.pop('lists', None)
     if r['league'] in ('nba', 'nfl', 'mlb', 'nhl'):
         p = picks(r, t)
         if len(p) >= 4: t['draft'] = p

@@ -36,11 +36,12 @@ export type Ladder = { ask: string; of?: string; unit: string; k: string; rows: 
 /** Everything a team or sport can compare by. */
 export function ladders(t?: Team, lists?: List[]): Ladder[] {
   const out: Ladder[] = []
-  for (const b of t?.boards ?? []) { if (b.rows.length < 8) continue; for (const [c, i] of rankable(b).slice(0, 3)) { const rows = b.rows.filter(x => x.v[i]).slice(0, 60).map(x => ({ n: x.n, v: x.v[i]!, note: x.f ? `${x.f}${x.t === 0 ? ' to now' : x.t && x.t !== x.f ? ' to ' + x.t : ''}` : x.p })); if (new Set(rows.map(x => x.v)).size >= 7) out.push({ ask: ladderName(t!, b, c), of: ['opp', 'races', 'mates', 'rivals'].includes(b.id) ? undefined : `for ${the(t!)}${scope(b)}`, unit: c.u, k: c.k, rows }) } }
+  for (const b of t?.boards ?? []) { if (b.rows.length < 8) continue; for (const [c, i] of rankable(b).slice(0, 3)) { const rows = b.rows.filter(x => x.v[i]).slice(0, 60).map(x => ({ n: x.n, v: x.v[i]!, note: x.f ? `${x.f}${x.t === 0 ? ' to now' : x.t && x.t !== x.f ? ' to ' + x.t : ''}` : x.p })); if (new Set(rows.map(x => x.v)).size >= 7) out.push({ ask: ladderName(t!, b, c), of: ['opp', 'races', 'mates', 'rivals', 'met', 'cups'].includes(b.id) ? undefined : `for ${the(t!)}${scope(b)}`, unit: c.u, k: c.k, rows }) } }
+  for (const l of t?.lists ?? []) if (l.kind === 'rank' && l.rows.length >= 8 && new Set(l.rows.map(x => x.v)).size >= 6) out.push({ ask: l.t, of: t!.kind === 'person' ? undefined : `for ${the(t!)}`, unit: l.u ?? '', k: 'x', rows: l.rows.slice(0, 40).map(x => ({ n: x.a, v: x.v! })) })
   for (const l of lists ?? []) if (l.kind === 'rank' && l.rows.length >= 8) out.push({ ask: l.t, unit: l.u ?? '', k: 'x', rows: l.rows.slice(0, 40).map(x => ({ n: x.a, v: x.v!, note: x.x?.[0]?.[1] })) })
   return out
 }
-const ladderName = (t: Team, b: Board, c: Col) => b.id === 'opp' ? `Matches against ${t.name}` : b.id === 'races' ? `${t.name}: wins by grand prix` : b.id === 'mates' ? `Races as ${t.name}'s team-mate` : b.id === 'rivals' ? `Major finals against ${t.name}` : `${c.n} for ${the(t)}${scope(b)}`
+const ladderName = (t: Team, b: Board, c: Col) => b.id === 'opp' ? `Matches against ${t.name}` : b.id === 'races' ? `${t.name}: wins by grand prix` : b.id === 'mates' ? `Races as ${t.name}'s team-mate` : b.id === 'met' ? c.k === 'w' ? `Finals lost to ${t.name}` : `Finals against ${t.name}` : b.id === 'cups' ? `${t.name}: ${c.n.toLowerCase()} by tournament` : b.id === 'rivals' ? `Major finals against ${t.name}` : `${c.n} for ${the(t)}${scope(b)}`
 const verb = (u: string) => / a game$/.test(u) ? 'average' : /goals|tries|points|runs|touchdowns/.test(u) ? 'score' : /wickets/.test(u) ? 'take' : /caps|wins/.test(u) ? 'win' : /assists|appearances|saves/.test(u) ? 'make' : /games|matches|races/.test(u) ? 'play' : 'have'
 export const showV = (l: Ladder, v: number) => fmt(v, l.k)
 /** Items for the ordering game, each with a clear gap to the next. */

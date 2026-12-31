@@ -19,7 +19,7 @@ export const eraStats = (s: Stats, e: Era): Stats => { if (!e.length) return s; 
 export const eraTeam = (t: Team, e: Era): Team => !e.length ? t : { ...t,
   boards: t.boards.map(b => b.what ? b : { ...b, rows: b.rows.filter(x => x.f && inEra(e, x.f, x.t || (x.t === 0 ? 2026 : x.f))) }).filter(b => b.rows.length > 4),
   honours: t.honours.map(h => { const i = (h.y ?? []).map((y, k) => inEra(e, y) ? k : -1).filter(k => k >= 0); return { ...h, c: i.length, y: i.map(k => h.y![k]), who: h.who && i.map(k => h.who![k]) } }).filter(h => h.c),
-  bosses: t.bosses?.filter(b => b.f && inEra(e, b.f, b.t === 0 ? 2026 : b.t ?? b.f)), captains: t.captains?.filter(b => b.f && inEra(e, b.f, b.t === 0 ? 2026 : b.t ?? b.f)), draft: t.draft?.filter(d => inEra(e, d.y)), lists: t.lists?.map(l => ({ ...l, rows: l.rows.filter(x => { const y = parseInt(l.kind === 'year' ? x.k! : x.x?.find(z => z[0] === 'Year')?.[1] ?? ''); return y ? inEra(e, y) : false }) })).filter(l => l.rows.length >= 4), finals: t.finals?.filter(f => inEra(e, f.y)), squad: inEra(e, 2025, 2026) ? t.squad : [] }
+  bosses: t.bosses?.filter(b => b.f && inEra(e, b.f, b.t === 0 ? 2026 : b.t ?? b.f)), captains: t.captains?.filter(b => b.f && inEra(e, b.f, b.t === 0 ? 2026 : b.t ?? b.f)), draft: t.draft?.filter(d => inEra(e, d.y)), tour: t.tour?.filter(x => inEra(e, x[0])), slams: t.slams && Object.fromEntries(Object.entries(t.slams).map(([k, l]) => [k, l.filter(x => inEra(e, x[0]))])), lists: t.lists?.map(l => ({ ...l, rows: l.rows.filter(x => { const y = parseInt(l.kind === 'year' ? x.k! : x.x?.find(z => z[0] === 'Year')?.[1] ?? ''); return y ? inEra(e, y) : false }) })).filter(l => l.rows.length >= 4), finals: t.finals?.filter(f => inEra(e, f.y)), squad: inEra(e, 2025, 2026) ? t.squad : [] }
 /** The years a question is about, from its own words and its explanation. */
 export const spans = (q: Q): [number, number][] => {
   const s = `${q.q} ${q.o[q.a]}. ${q.why}`, out: [number, number][] = [], used = s.replace(/\b(1[89]\d\d|20[0-2]\d) (?:to|and) (1[89]\d\d|20[0-2]\d|now)\b/g, (_, a, b) => { out.push([+a, b === 'now' ? 2026 : +b]); return ' ' })
@@ -35,9 +35,9 @@ export type StatSet = { n: string; cols: Col[]; y: Record<string, (number | null
 export type Stats = { k: Kind; n: string[]; p: string[]; y: Record<string, string>; sets: StatSet[] }
 export type Line = { i: number; who: string; pos: string; y: number; season: string; set: StatSet; v: (number | null)[] }
 /** The numbers worth asking about, best first. The first one that a player has is what they are known for. */
-const HEAD: Record<string, string[]> = { football: ['g', 'a', 'ap'], nation: ['g'], basketball: ['ppg', 'rpg', 'apg', 'tpm', 'blk', 'stl'], 'american-football': ['py', 'ry', 'cy', 'sk', 'int', 'ptd', 'rtd', 'ctd', 'rec'], hockey: ['pts', 'g', 'a', 'w', 'so', 'sv'], baseball: ['hr', 'avg', 'rbi', 'h', 'r', 'sb', 'w', 'so', 'sv'], cricket: ['r', 'w', 'hun', 'fif'], racing: ['w', 'pod', 'pts', 'pol', 'fl', 'r'], rugby: ['t', 'pts'] }
+const HEAD: Record<string, string[]> = { tennis: ['ti', 'fi', 'tm', 'tc', 'th', 'tg'], football: ['g', 'a', 'ap'], nation: ['g'], basketball: ['ppg', 'rpg', 'apg', 'tpm', 'blk', 'stl'], 'american-football': ['py', 'ry', 'cy', 'sk', 'int', 'ptd', 'rtd', 'ctd', 'rec'], hockey: ['pts', 'g', 'a', 'w', 'so', 'sv'], baseball: ['hr', 'avg', 'rbi', 'h', 'r', 'sb', 'w', 'so', 'sv'], cricket: ['r', 'w', 'hun', 'fif'], racing: ['w', 'pod', 'pts', 'pol', 'fl', 'r'], rugby: ['t', 'pts'] }
 const FLOOR: Record<string, number> = { ppg: 8, rpg: 5, apg: 3, tpm: 30, blk: 40, stl: 60, py: 800, ry: 250, cy: 250, sk: 4, int: 2, ptd: 5, rtd: 3, ctd: 3, rec: 25, pts: 15, hr: 8, avg: .26, rbi: 40, h: 90, r: 50, sb: 10, so: 50, sv: 4, g: 3, a: 3, ap: 15, hun: 1, fif: 2, w: 3, pod: 1, pol: 1, fl: 1, t: 1 }
-const floor = (k: Kind, c: string) => k === 'cricket' && c === 'r' ? 150 : k === 'racing' ? c === 'pts' ? 10 : 1 : k === 'nation' && c === 'g' ? 1 : k === 'nation' ? 3 : FLOOR[c] ?? 1
+const floor = (k: Kind, c: string) => k === 'cricket' && c === 'r' ? 150 : k === 'tennis' ? 1 : k === 'racing' ? c === 'pts' ? 10 : 1 : k === 'nation' && c === 'g' ? 1 : k === 'nation' ? 3 : FLOOR[c] ?? 1
 const place = (k: string) => k.endsWith('pg') ? 1 : k === 'avg' ? 3 : 0
 export const unit = (c: Col, v: number) => v === 1 ? c.u.replace(/s( |$)/, '$1') : c.u
 export const say = (c: Col, v: number) => `${fmt(v, place(c.k) ? c.k : v >= 1000 ? 'x' : undefined)} ${unit(c, v)}`
@@ -148,7 +148,7 @@ export type Rule = { id: string; t: string; ok: (p: Sum) => boolean; who: Sum[] 
 /** Things that are true of some players and not of others, all of them checkable from the file. */
 export function rules(s: Stats, pool: Sum[]): Rule[] {
   const out: Rule[] = [], ys = Object.keys(s.y).map(Number), add = (id: string, t: string, ok: Rule['ok']) => { const who = pool.filter(ok); if (who.length >= 2 && who.length <= pool.length * .62) out.push({ id, t, ok, who }) }
-  const verb = s.k === 'nation' ? 'Scored' : s.k === 'racing' ? 'Raced' : 'Played', gaps = ys.length ? Array.from({ length: Math.max(...ys) - Math.min(...ys) + 1 }, (_, i) => Math.min(...ys) + i).filter(y => !(y in s.y)) : [], thin = s.k === 'nation'
+  const verb = s.k === 'nation' ? 'Scored' : s.k === 'racing' ? 'Raced' : s.k === 'tennis' ? 'Reached finals' : 'Played', gaps = ys.length ? Array.from({ length: Math.max(...ys) - Math.min(...ys) + 1 }, (_, i) => Math.min(...ys) + i).filter(y => !(y in s.y)) : [], thin = s.k === 'nation'
   const ds = uniq(ys.map(decade)); if (ds.length > 1) for (const d of ds) add('d' + d, `${verb} in the ${d}s`, p => p.ys.some(y => decade(y) === d))
   for (const y of ys) add('y' + y, `${verb} in ${s.y[y]}`, p => p.ys.includes(y))
   for (const x of uniq(pool.map(p => p.pos).filter(Boolean))) add('p' + norm(x), x, p => p.pos === x)
