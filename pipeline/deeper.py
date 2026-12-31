@@ -80,10 +80,15 @@ def story(r, old):
     out = dict(intro=old['intro'], chapters=best)
     if src: out['from'] = src
     return out
+def facts():
+    out = {}
+    for l in open(os.path.join(wiki.HERE, 'facts.txt'), encoding='utf8'):
+        if l.strip() and l[0] != '#': i, q, a, o, w = (x.strip() for x in l.split(' | ')); out.setdefault(i, []).append(dict(q=q, a=a, o=[x.strip() for x in o.split(';')], w=w))
+    return out
 def one(r):
     import books, build
     p = os.path.join(build.OUT, 't', r['id'] + '.json'); t = json.load(open(p, encoding='utf8')); was = size(t['story']['chapters'])
-    t['story'] = story(r, t['story']); books.add(r, t); json.dump(build.dashes(t), open(p, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+    t['story'] = story(r, t['story']); books.add(r, t); t['facts'] = facts().get(r['id'], []); json.dump(build.dashes(t), open(p, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     return r['id'], was, size(t['story']['chapters']), len(t.get('lists', [])), len(t.get('draft', [])), len(t.get('captains', [])), os.path.getsize(p) // 1024
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor

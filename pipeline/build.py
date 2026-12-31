@@ -203,9 +203,7 @@ if __name__ == '__main__':
     P, bad = packs.build(0)
     try: car = careers(built)
     except Exception as e: import traceback; traceback.print_exc(); car = {}
-    facts = collections.defaultdict(list)
-    for l in open(os.path.join(wiki.HERE, 'facts.txt'), encoding='utf8'):
-        if l.strip() and l[0] != '#': i, q, a, o, w = (x.strip() for x in l.split(' | ')); facts[i].append(dict(q=q, a=a, o=[x.strip() for x in o.split(';')], w=w))
+    facts = deeper.facts()
     idx = []; who = collections.defaultdict(list)
     for r in R:
         b = built.get(r['id'])

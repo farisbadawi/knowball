@@ -1,0 +1,153 @@
+# league | Wikipedia page. Pages that list winners or leaders by year with the team each one played for. league.py splits them by team.
+nba | NBA Most Valuable Player
+nba | NBA Finals Most Valuable Player
+nba | NBA Conference Finals Most Valuable Player
+nba | NBA Defensive Player of the Year
+nba | NBA Rookie of the Year
+nba | NBA Sixth Man of the Year
+nba | NBA Most Improved Player
+nba | NBA Clutch Player of the Year
+nba | NBA Coach of the Year
+nba | NBA Executive of the Year
+nba | NBA Sportsmanship Award
+nba | NBA All-Star Game Most Valuable Player
+nba | J. Walter Kennedy Citizenship Award
+nba | All-NBA Team
+nba | NBA All-Defensive Team
+nba | NBA All-Rookie Team
+nba | List of NBA annual scoring leaders
+nba | List of NBA annual rebounding leaders
+nba | List of NBA annual assists leaders
+nba | List of NBA annual steals leaders
+nba | List of NBA annual blocks leaders
+nba | List of NBA annual 3-point scoring leaders
+nba | List of NBA annual field goal percentage leaders
+nba | List of NBA annual free throw percentage leaders
+nba | List of NBA annual minutes leaders
+nba | Slam Dunk Contest
+nba | Three-Point Contest
+nba | List of NBA single-game scoring leaders
+nba | List of NBA career triple-double leaders
+nfl | AP NFL Most Valuable Player
+nfl | AP NFL Offensive Player of the Year
+nfl | AP NFL Defensive Player of the Year
+nfl | AP NFL Offensive Rookie of the Year
+nfl | AP NFL Defensive Rookie of the Year
+nfl | AP NFL Comeback Player of the Year
+nfl | AP NFL Coach of the Year
+nfl | Super Bowl Most Valuable Player
+nfl | Walter Payton NFL Man of the Year Award
+nfl | List of NFL annual passing yards leaders
+nfl | List of NFL annual passing touchdowns leaders
+nfl | List of NFL annual passer rating leaders
+nfl | List of NFL annual rushing yards leaders
+nfl | List of NFL annual rushing touchdowns leaders
+nfl | List of NFL annual receiving yards leaders
+nfl | List of NFL annual receiving touchdowns leaders
+nfl | List of NFL annual receptions leaders
+nfl | List of NFL annual sacks leaders
+nfl | List of NFL annual interceptions leaders
+nfl | List of NFL annual scoring leaders
+nfl | List of NFL annual punting yards leaders
+nfl | List of NFL annual kickoff return yards leaders
+nfl | List of NFL annual punt return yards leaders
+nfl | List of Pro Football Hall of Fame inductees
+nfl | American Football League Most Valuable Player Award
+football-clubs | Ballon d'Or
+football-clubs | European Golden Shoe
+football-clubs | The Best FIFA Men's Player
+football-clubs | FIFA World Player of the Year
+football-clubs | Golden Boy (award)
+football-clubs | UEFA Men's Player of the Year Award
+football-clubs | List of UEFA Champions League top scorers
+football-clubs | List of European Cup and UEFA Champions League top scorers
+football-clubs | Premier League Golden Boot
+football-clubs | Premier League Golden Glove
+football-clubs | Premier League Player of the Season
+football-clubs | Premier League Playmaker of the Season
+football-clubs | Premier League Young Player of the Season
+football-clubs | Premier League Manager of the Season
+football-clubs | List of English football first tier top scorers
+football-clubs | PFA Players' Player of the Year
+football-clubs | PFA Young Player of the Year
+football-clubs | FWA Footballer of the Year
+football-clubs | Pichichi Trophy
+football-clubs | Ricardo Zamora Trophy
+football-clubs | La Liga Awards
+football-clubs | Don Balón Award
+football-clubs | Capocannoniere
+football-clubs | Serie A Footballer of the Year
+football-clubs | Serie A Awards
+football-clubs | List of Bundesliga top scorers by season
+football-clubs | Footballer of the Year (Germany)
+football-clubs | List of Ligue 1 top scorers
+football-clubs | Trophées UNFP du football
+football-clubs | French Player of the Year
+football-clubs | Eredivisie (top scorers)
+football-clubs | Dutch Footballer of the Year
+football-clubs | Johan Cruyff Trophy
+football-clubs | Bola de Prata (Portugal)
+football-clubs | Portuguese Golden Ball
+football-clubs | Primeira Liga Player of the Year
+football-clubs | List of Süper Lig top scorers
+football-clubs | Gol Kralı
+football-clubs | SFWA Footballer of the Year
+football-clubs | PFA Scotland Players' Player of the Year
+football-clubs | List of Scottish Premiership top scorers
+football-clubs | South American Footballer of the Year
+football-clubs | List of Copa Libertadores top scorers
+football-clubs | List of Argentine Primera División top scorers
+football-clubs | Bola de Ouro
+football-clubs | Bola de Prata
+football-clubs | List of Campeonato Brasileiro Série A top scorers
+football-clubs | Footballer of the Year of Argentina
+football-clubs | African Footballer of the Year
+football-clubs | Asian Footballer of the Year
+football-clubs | MLS Golden Boot
+football-clubs | Landon Donovan MVP Award
+football-clubs | MLS Best XI
+football-clubs | MLS Defender of the Year Award
+football-clubs | MLS Goalkeeper of the Year Award
+football-clubs | MLS Cup Most Valuable Player Award
+football-clubs | MLS Newcomer of the Year Award
+football-clubs | MLS Coach of the Year Award
+football-clubs | Saudi Pro League top scorers
+football-clubs | List of Saudi Pro League top scorers
+football-clubs | List of Egyptian Premier League top scorers
+football-clubs | Liga MX Golden Boot
+football-clubs | List of Liga MX top scorers
+football-nations | FIFA World Cup awards
+football-nations | FIFA World Cup top goalscorers
+football-nations | FIFA World Cup hat-tricks
+football-nations | UEFA European Championship awards
+football-nations | UEFA European Championship top goalscorers
+football-nations | Copa América awards
+football-nations | Copa América top goalscorers
+football-nations | Africa Cup of Nations awards
+football-nations | Africa Cup of Nations top goalscorers
+football-nations | AFC Asian Cup awards
+football-nations | AFC Asian Cup top goalscorers
+football-nations | CONCACAF Gold Cup awards
+football-nations | List of FIFA World Cup winning managers
+football-nations | List of FIFA World Cup winning players
+football-nations | List of FIFA World Cup captains
+cricket | ICC Men's Cricketer of the Year
+cricket | ICC Awards
+cricket | Wisden Cricketers of the Year
+cricket | Player of the Tournament (Cricket World Cup)
+cricket | List of Cricket World Cup centuries
+cricket | List of Test cricket triple centuries
+cricket | List of Test cricket hat-tricks
+cricket | List of One Day International cricket hat-tricks
+cricket | List of One Day International cricket double centuries
+cricket | List of Cricket World Cup records
+rugby | World Rugby Player of the Year
+rugby | World Rugby Awards
+rugby | List of Rugby World Cup records
+rugby | Rugby World Cup top scorers
+rugby | List of leading international rugby union try scorers
+rugby | List of Six Nations Championship records
+rugby | Six Nations Player of the Championship
+rugby | World Rugby Hall of Fame
+rugby | List of Rugby World Cup finals
+rugby | List of rugby union Test caps leaders

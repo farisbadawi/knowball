@@ -1,6 +1,6 @@
 """Record books: the tables and lists on a team's records, awards, captains, draft and quarterback pages, turned into lists a game can ask about.
 Three shapes. rank: names in order of a number. year: a name for each year. book: a record, who holds it and the number."""
-import functools, re
+import functools, json, os, re
 import deeper as D, tables as T, wseasons as W
 YR = r'(1[89]\d\d|20[0-2]\d)'
 nxt = lambda y: '%s-%02d' % (y, (int(y) + 1) % 100)
@@ -178,6 +178,10 @@ def starters(r):
                 m = re.match(r'(.*?)\s*\((\d+)(?:-(\d+))?(?:-(\d+))?\)', f(part).replace('\u2013', '-')); n = who(m[1]) if m else None; k = sum(int(z) for z in m.groups()[1:] if z) if m else 0
                 if n and 0 < k < 18: out.setdefault(int(y[0]), {})[n] = k
     return [dict(k=str(y), a=max(q, key=q.get), x='%d starts' % max(q.values()), o=[n for n in q][:6]) for y, q in sorted(out.items())]
+@functools.lru_cache(1)
+def league():
+    p = os.path.join(D.wiki.CACHE, 'league.json'); return json.load(open(p, encoding='utf8')) if os.path.exists(p) else {}
+gist = lambda t: re.sub(r'\b(?:nba|nfl|ap|awards?|trophy|winners?|al|nl|the|of|list|premier league|rawlings|season|men s)\b|\s', '', D.norm(t))
 GOOD = re.compile(r'most|top|leader|record|winner|award|troph|career|season|glove|slugger|mvp|valuable|captain|all-star|rookie', re.I)
 def slim(r, t):
     """What goes into the team file: no list that a board already shows, the best of the rest, all in one shape."""
@@ -200,16 +204,20 @@ def slim(r, t):
     ids = set(); keep = []
     for _, _, e in sorted(out, key=lambda z: z[:2])[:36]:
         if e['id'] not in ids: ids.add(e['id']); keep.append(e)
+    big = league().get(r['id'], {}).get('lists', []); mine = {gist(e['t']) for e in keep if e['kind'] == 'year'}
+    keep = [e for e in big if gist(e['t']) not in mine and e['id'] not in ids] + keep
     q = starters(r) if r['league'] == 'nfl' else []
     if len(q) > 6: keep.insert(0, dict(id='qb', t='Main starting quarterback, season by season', kind='year', rows=[dict(k=o['k'], a=o['a'], x=[['Games started', o['x'].split()[0]]] + ([['Also started', ', '.join(n for n in o['o'] if n != o['a'])]] if len(o['o']) > 1 else [])) for o in q], src='Wikipedia: List of %s starting quarterbacks' % r['wiki']))
     return keep
 def picks(r, t):
     """Every first round pick, and later ones who made the team's own records."""
-    d = {(o['y'], D.norm(o['n'])): o for o in t.get('draft', [])}; made = {D.norm(x['n']) for b in t['boards'] for x in b['rows'][:60]} | {D.norm(o['n']) for o in t.get('retired', [])}
-    for o in draft(r):
+    d = {(o['y'], D.norm(o['n'])): o for o in t.get('draft', [])}; same = {(o['y'], D.norm(o['n'])[:4], D.norm(o['n']).split()[-1]) for o in t.get('draft', [])}; made = {D.norm(x['n']) for b in t['boards'] for x in b['rows'][:60]} | {D.norm(o['n']) for o in t.get('retired', [])}
+    for o in league().get(r['id'], {}).get('draft', []) + draft(r):
         k = (o['y'], D.norm(o['n']))
         if k in d or r['league'] == 'nfl' and o['y'] >= 1980: continue
-        if o['r'] == 1 or k[1] in made: d[k] = {a: b for a, b in o.items() if b != ''}
+        z = (k[0], k[1][:4], k[1].split()[-1])
+        if z in same: continue
+        if o['r'] == 1 or k[1] in made: same.add(z); d[k] = {a: b for a, b in o.items() if b != ''}
     return sorted(d.values(), key=lambda o: (o['y'], o['k']))
 def add(r, t):
     ls = slim(r, t)
