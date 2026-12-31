@@ -426,12 +426,30 @@ def club(r, S):
     stats['finals'] = attach(n, S); return stats
 @functools.lru_cache(None)
 def pages(): return json.load(open(P, encoding='utf8')) if os.path.exists(P) else {}
+SPOT = {'PG': 'Point guard', 'SG': 'Shooting guard', 'G': 'Guard', 'SF': 'Small forward', 'PF': 'Power forward', 'F': 'Forward', 'C': 'Center'}
+def famous(tid):
+    """Where each player stands on the team's all-time list, so that the best known come first."""
+    f = os.path.join(wiki.HERE, '..', 'public', 'data', 't', tid + '.json')
+    if not os.path.exists(f): return {}
+    b = next((b for b in json.load(open(f, encoding='utf8'))['boards'] if b['id'] == 'players'), None); return {T.key(x['n']): i for i, x in enumerate(b['rows'])} if b else {}
+def roster(x):
+    """[(name, position, shirt number)] from the roster box on an NBA season page."""
+    out = {}
+    for m in re.finditer(r'\{\{\s*player[0-9]?\s*\|((?:[^{}]|\{\{[^{}]*\}\})*)\}\}', x, re.I):
+        d = {a.strip().lower(): txt(b) for q in m[1].split('|') if '=' in q for a, b in [q.split('=', 1)]}; nm = re.sub(r'\s+', ' ', (d.get('first', '') + ' ' + d.get('last', '')).strip()); no = d.get('num', '')
+        if len(nm) < 5 or ' ' not in nm or re.search(r'[\d\[\]<>=]', nm): continue
+        out.setdefault(T.key(nm), (nm, SPOT.get(re.split(r'[/\-, ]', d.get('pos', '').upper())[0], ''), int(no) if re.fullmatch(r'[1-9]\d?', no) else 0))
+    return list(out.values())
 def nba(r, S):
     """Player numbers before the box scores begin. Articles give either season totals or averages per game, and the two are never converted into each other."""
-    n = collections.Counter()
+    n = collections.Counter(); known = famous(r['id'])
     for t in pages().get(r['id'], []):
         y, p = yearof(t), wiki.path('wt', t); s = S.get(y)
-        if s is None or s.st or not os.path.exists(p): continue
+        if s is None or not os.path.exists(p): continue
+        if not s.st and not s.x.get('r'):
+            ro = roster(open(p, encoding='utf8').read())
+            if len(ro) >= 8: s.x['r'] = list(dict.fromkeys(s.who(T.key(a), a, b, c) for a, b, c in sorted(ro, key=lambda z: known.get(T.key(z[0]), 999)))); n['rosters'] += 1
+        if s.st: continue
         got = {}
         for path, cap, rows in grids(plain('\n' + open(p, encoding='utf8').read())):
             h = next((k for k, (r_, _) in enumerate(rows[:4]) if any(re.fullmatch(r'PPG|PTS|Points|Pts\.?|P/G', txt(c), re.I) for c in r_)), None)
