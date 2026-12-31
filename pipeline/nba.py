@@ -3,7 +3,7 @@ import collections, functools, json, os, re, sys, urllib.parse, urllib.request
 import tables as T, wiki
 META = os.path.join(wiki.CACHE, 'nba_meta.json')
 POS = {'G': 'Guard', 'F': 'Forward', 'C': 'Center'}
-num = lambda s: float(s) if re.fullmatch(r'\d+(\.\d+)?', s := T.clean(s).replace(',', '').strip()) else None
+num = lambda s: float(s) if re.fullmatch(r'\d+(\.\d+)?', s := T.clean(re.sub(r'<sup>.*?</sup>|\{\{[^{}]*\}\}|[*^\u2020\u2021]', '', s).replace("'''", '').replace("''", '')).replace(',', '').strip()) else None
 
 def cells(r):
     out = []; r = re.sub(r'\{\{\s*sortname[^{}]*\}\}', lambda m: m[0].replace('||', '| |'), r, flags=re.I)
@@ -35,7 +35,7 @@ def who(c):
     m = re.search(r'\[\[([^|\]]+)(?:\|([^\]]+))?\]\]', c)
     return (T.clean(m[2] or m[1]), m[1]) if m else (None, None)
 def read(page):
-    s = open(wiki.path('wt', page + ' all-time roster'), encoding='utf8').read(); s = re.sub(r'<ref[^>]*/>|<ref.*?</ref>|<!--.*?-->', '', s, flags=re.S)
+    s = open(wiki.path('wt', page + ' all-time roster'), encoding='utf8').read(); s = re.sub(r'<ref[^>]*/>|<ref.*?</ref>|<!--.*?-->', '', s, flags=re.S).replace('{{abay|', '{{nbay|')
     stats, out = s, []
     for x in re.split(r'\n\|-[^\n]*', s):
         if 'nbay' not in x.lower(): continue

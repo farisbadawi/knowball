@@ -64,6 +64,9 @@ def num(s):
     if not m: return None
     v = m.group().replace(',', ''); return float(v) if '.' in v else int(v)
 
+def key(s):
+    """Plain lower case letters, for matching names between sources."""
+    return re.sub(r'[^a-z0-9]', '', ''.join(c for c in unicodedata.normalize('NFD', s or '') if not unicodedata.combining(c)).lower())
 def name(s):
     s = re.sub(r'\s*\([^)]*$', '', s)
     s = re.sub(r'\([^)]*\)', '', s or ''); s = re.sub(r'[*†‡§^#~+♦•¤€◊]+|\d+$', '', s)

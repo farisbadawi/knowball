@@ -153,7 +153,7 @@ def mlb(r):
     squad = [{'n': p['person']['fullName'], 'no': p.get('jerseyNumber') or None, 'p': pos.get(p['position']['abbreviation'], p['position']['name']), 'c': {'USA': 'United States'}.get(p['person'].get('birthCountry'), p['person'].get('birthCountry')), 'b': int((p['person'].get('birthDate') or '0')[:4])} for p in J('mlb_ros_%d.json' % t).get('roster', [])]
     now = {p['n'] for p in squad}
     def yy(n):
-        a = span.get(n); b = recent.get(n)
+        a = span.get(n) or span.get(re.sub(r',? (Jr|Sr|II|III|IV)\.?$', '', n)); b = recent.get(n)
         f = a[0] if a else b[0] if b else None; l = b[1] if b else a[1] if a else None
         return f, 0 if n in now else l
     def rows(g, keys, keep):

@@ -92,35 +92,53 @@ def clubplayers(r, names):
         h = wiki.html(t, fetch=False)
         if not h: continue
         for head, hd, rows in T.tables(h):
+            if (re.search(r'capped|\bcaps\b|international|hall of fame|award|captain', head[-90:], re.I) or any(re.search(r'\bcaps\b', z, re.I) for z in hd)) and len(rows) < 60: continue
             if len(hd) == 6 and re.match(r'(GK|DF|MF|FW)$', hd[2]) and hd[5].isdigit(): rows, hd = [hd] + rows, ['Player', 'Nationality', 'Position', 'Career', 'Appearances', 'Goals']   # header sits in a table of its own
             hd = [{'P': 'Position', 'M': 'Matches', 'G': 'Goals'}.get(z, z) for z in hd] if {'M', 'G', 'Player'} <= set(hd) else hd
             cn = T.col(hd, r'^(player|name|footballer)', r'player|name', no='rank|ref|former|nationality'); ca = T.col(hd, r'total.*(app|games|match|pld)', r'(app|games|match|caps|pld).*total', r'^app|appearances|^apps|games|matches|played', no='goals|per|ratio|sub|league(?!.*total)' if any('otal' in x for x in hd) else 'goals|per|ratio|sub'); cg = T.col(hd, r'total.*goal', r'goals.*total', r'^goals|goals', no='per|ratio|average|conced|/')
-            gp = [k for k, z in enumerate(hd) if re.match(r'GP\b', z)]; gs = [k for k, z in enumerate(hd) if re.match(r'G\b', z)]
+            gp = [k for k, z in enumerate(hd) if re.match(r'GP\b(?!.*total)', z, re.I)]; gs = [k for k, z in enumerate(hd) if re.match(r'G\b(?!.*total)', z, re.I)]
             if len(gp) > 1 and len(gp) == len(gs):                  # one pair of columns per competition: add them up
                 hd = hd + ['Total appearances', 'Total goals']; rows = [x + [str(sum(T.num(x[k]) or 0 for k in q)) for q in (gp, gs)] for x in rows if len(x) == len(hd) - 2]; ca, cg = len(hd) - 2, len(hd) - 1
             if ca is None: ca = T.col(hd, r'app|games|match|total', no='goal|per|ratio')
             if cn is None or ca is None: continue
+            league = any(re.search(r'league|serie a|bundesliga|la liga', hd[k], re.I) and not re.search('total|all comp', hd[k], re.I) for k in (ca, cg) if k is not None)
             cp, cc = T.col(hd, r'^pos|position'), T.col(hd, r'^nat|country|nationality'); cy = T.col(hd, r'career|years|period|spell|seasons|tenure|from|dates|first|debut', no='ref|born|birth'); ce = T.col(hd, r'^to$|until|last|final')
             got = []
             for x in rows:
                 if len(x) <= max(cn, ca, cg or 0): continue
                 n = T.name(re.split(r' ; ', x[cn])[0]); a = T.num(x[ca]); g = T.num(x[cg]) if cg is not None else None
-                if not n or len(n) > 34 or not isinstance(a, int) or a < 1 or a > 1200 or re.search(r'\d', n) or (g or 0) > 700: continue
+                if not n or len(n) > 34 or not isinstance(a, int) or a < 1 or a > 1300 or re.search(r'\d', n) or (g or 0) > 2 * a: continue
                 f, l, now = T.years((x[cy] if cy is not None and cy < len(x) else '') + (' - ' + x[ce] if ce is not None and ce < len(x) and ce != cy else ''))
                 got.append(row(n, f, 0 if now or n in names else l, pos(x[cp]) if cp is not None and cp < len(x) else None, nat(T.name(x[cc])) if cc is not None and cc < len(x) else None, [int(g) if g is not None else None, a]))
             full = [x for x in got if x['v'][0] is not None and x['f']]
-            if len(full) >= 10: best.append(full)
+            if len(full) >= (5 if 'players' in t else 10): best.append((league, full))
             for x in got:
                 if x['v'][0] is not None: scorers.setdefault(x['n'], x)
-    if not best: best = [[x for x in scorers.values()]] if len(scorers) >= 12 else []
-    m = {}
-    for b in sorted(best, key=len, reverse=True):
+    if not best: best = [(False, [x for x in scorers.values()])] if len(scorers) >= 12 else []
+    best.sort(key=lambda b: -len(b[1])); league = best[0][0] if best else False; m = {}
+    for b in [b for l, b in best if l == league]:   # never mix league totals with totals in every competition
         for x in b:
             if x['n'] not in m: m[x['n']] = x
     rows = sorted(m.values(), key=lambda x: (-x['v'][0], -x['v'][1]))
     if len(rows) < 12: return None
     keep = rows[:170] + [x for x in sorted(rows[170:], key=lambda x: -x['v'][1])[:90]]
-    return {'id': 'players', 'n': 'All-time players', 'cols': [C('g', 'Goals', 'goals'), C('ap', 'Appearances', 'appearances')], 'rows': keep}
+    # A list of "notable players" can leave out the record scorer. If Wikidata knows someone with clearly more league goals, say it is only a selection.
+    L = legends(r); same = [(x['v'][0], L[x['n']]) for x in keep if L.get(x['n'], 0) >= 15]
+    if len(same) >= 4 and sorted(abs(a - b) / b for a, b in same)[len(same) // 2] < .02: league = True       # the page counts league games only, whatever its headings say
+    top = max(x['v'][0] for x in keep); have = {T.key(x['n']) for x in keep}; miss = [n for n, g in L.items() if g > top * 1.03 and T.key(n) not in have] or r['id'] in ('real-betis', 'vancouver-whitecaps')
+    return {'id': 'players', 'n': 'Famous players' if miss else 'All-time players', **({'part': 1} if miss else {}), 'cols': [C('g', 'League goals', 'league goals'), C('ap', 'League appearances', 'league appearances')] if league else [C('g', 'Goals', 'goals'), C('ap', 'Appearances', 'appearances')], 'rows': keep}
+def legends(r):
+    """League goals of well known players for this club, from Wikidata."""
+    S = stints(); g = lambda b, k: b[k]['value'] if k in b else None; want = {T.key(r['wiki']), T.key(r['name'])}
+    if 'byclub' not in S:
+        S['byclub'] = collections.defaultdict(lambda: collections.defaultdict(dict))
+        for b in S['raw']:
+            p = S['pl'].get(g(b, 'player').split('/')[-1]); lb = S['lab'].get(g(b, 'club').split('/')[-1]) or ''; f = (g(b, 'start') or '')[:4]; a = g(b, 'apps') or g(b, 'matches')
+            if p and p['n'] and f.isdigit() and re.match(r'\d+(\.0)?$', g(b, 'goals') or '') and re.match(r'\d+(\.0)?$', a or '') and float(g(b, 'goals')) <= float(a) * 1.7 and float(a) < 700: S['byclub'][T.key(lb)][p['n']][f] = int(float(g(b, 'goals')))
+    out = collections.Counter()
+    for w in want:
+        for n, z in S['byclub'].get(w, {}).items(): out[n] = max(out[n], sum(z.values()))
+    return out
 _st = {}
 def stints():
     """Club careers of about 3,600 famous footballers, from Wikidata (CC0). League games only."""

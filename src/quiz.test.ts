@@ -35,6 +35,13 @@ describe('every team', () => {
       expect(won.size).toBeGreaterThan(55)
     }
   })
+  it('has the right record holder', () => {
+    // The one number everybody knows. A parser that drops bold or footnoted figures loses exactly these people.
+    const best: [string, string, string][] = [['indiana-pacers', 'pts', 'Reggie Miller'], ['los-angeles-lakers', 'pts', 'Kobe Bryant'], ['chicago-bulls', 'pts', 'Michael Jordan'], ['golden-state-warriors', 'pts', 'Stephen Curry'], ['san-antonio-spurs', 'pts', 'Tim Duncan'], ['utah-jazz', 'ast', 'John Stockton'], ['houston-rockets', 'pts', 'Hakeem Olajuwon'], ['boston-celtics', 'pts', 'John Havlicek'], ['boston-celtics', 'reb', 'Bill Russell'], ['cleveland-cavaliers', 'pts', 'LeBron James'], ['portland-trail-blazers', 'pts', 'Damian Lillard'], ['dallas-mavericks', 'pts', 'Dirk Nowitzki'],
+      ['baltimore-orioles', 'hr', 'Cal Ripken Jr.'], ['seattle-mariners', 'hr', 'Ken Griffey Jr.'], ['new-york-yankees', 'hr', 'Babe Ruth'], ['atlanta-braves', 'hr', 'Hank Aaron'], ['edmonton-oilers', 'pts', 'Wayne Gretzky'], ['washington-capitals', 'g', 'Alex Ovechkin'], ['detroit-red-wings', 'g', 'Gordie Howe'], ['new-england-patriots', 'py', 'Tom Brady'],
+      ['arsenal', 'g', 'Thierry Henry'], ['arsenal', 'ap', "David O'Leary"], ['manchester-united', 'g', 'Wayne Rooney'], ['manchester-city', 'ap', 'Alan Oakes'], ['santos', 'g', 'Pelé'], ['sao-paulo', 'ap', 'Rogério Ceni'], ['flamengo', 'g', 'Zico'], ['barcelona', 'g', 'Lionel Messi'], ['sporting-cp', 'g', 'Peyroteo']]
+    for (const [id, k, who] of best) { const b = teams.find(t => t.id === id)!.boards.find(b => b.cols.some(c => c.k === k))!, i = b.cols.findIndex(c => c.k === k); expect([...b.rows].sort((x, y) => (y.v[i] ?? -1) - (x.v[i] ?? -1))[0].n, `${id} ${k}`).toBe(who) }
+  })
   it('keeps the people who stayed longest', () => {
     for (const [id, n, f, to] of [['arsenal', 'Arsène Wenger', 1996, 2018], ['manchester-united', 'Alex Ferguson', 1986, 2013], ['san-antonio-spurs', 'Gregg Popovich', 1996, 2025], ['new-england-patriots', 'Bill Belichick', 2000, 2023], ['miami-dolphins', 'Don Shula', 1970, 1995], ['dallas-cowboys', 'Tom Landry', 1960, 1988], ['utah-jazz', 'Jerry Sloan', 1988, 2011]] as const) expect(teams.find(t => t.id === id)!.bosses!.find(b => b.n === n), n).toMatchObject({ f, t: to })
     for (const t of teams) for (const b of t.bosses ?? []) { expect(b.n, t.id).not.toMatch(/[;/]|stadium/i); if (b.f && b.t && !b.s && !b.g) expect(b.t - b.f, `${t.id} ${b.n}`).toBeLessThan(52) }
