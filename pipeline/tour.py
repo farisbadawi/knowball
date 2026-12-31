@@ -57,7 +57,7 @@ def slams(r):
             for c, _ in rows[q + 1:]:
                 m = major(B.f(c[0])) if c else None
                 if not m or m in got: continue
-                l = [[y, ROUND[z]] for i, y in ys.items() if i < len(c) for z in [re.sub(r'[^A-Z0-9]', '', B.f(c[i]).upper())] if z in ROUND]; got[m] = l
+                l = [[y, ROUND[z]] for i, y in ys.items() if i < len(c) for z in [re.sub(r'[^A-Z0-9]', '', B.f(c[i]).upper())] if z in ROUND]; per = {}; [per.setdefault(y, set()).add(z) for y, z in l]; got[m] = [[y, min(z)] for y, z in sorted(per.items()) if len(z) == 1]     # 1977 had two Australian Opens
             if len(got) >= 3 and sum(map(len, got.values())) > sum(map(len, best.values())): best = got
     return {k: v for k, v in best.items() if len(v) > 1}
 def add(r, t):

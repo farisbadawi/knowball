@@ -1,7 +1,7 @@
 /** Every question in the game is made here, from data, with no screen attached so it can be tested. */
 import { cap, fmt, span, terms, surname, the, type Board, type Col, type Lite, type List, type ListRow, type Row, type Sport, type Team } from './data'
 
-export type Topic = 'Players' | 'Trophies' | 'Squad' | 'History' | 'Ground' | 'Managers' | 'Records' | 'Awards' | 'Draft' | 'Finals' | 'Majors' | 'Cars'
+export type Topic = 'Players' | 'Trophies' | 'Squad' | 'History' | 'Ground' | 'Managers' | 'Records' | 'Awards' | 'Draft' | 'Finals' | 'Majors' | 'Cars' | 'World Cups'
 export type Q = { id: string; q: string; o: string[]; a: number; why: string; topic: Topic; tid?: string; sp?: string; print?: { number?: string | number; name?: string } }
 export type Rnd = () => number
 export const seeded = (seed: number): Rnd => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
@@ -167,7 +167,7 @@ export function bank(t: Team, all: Lite[], r: Rnd = roll): Q[] {
   for (const p of t.path ?? []) if ((t.path?.length ?? 0) > 1) { const mk = shuffle(all.filter(x => x.lg === 'f1' && x.kd === 'maker' && !t.path!.some(z => z.n === x.n)), r).map(x => x.n); add(`path:${p.n}:${p.f}`, 'History', `Which team did ${t.name} drive for in ${p.f}?`, p.n, mk, t.path!.map(z => `${z.n} ${z.f === z.t ? z.f : z.f + ' to ' + z.t}`).join(', ') + '.') }
   if (t.firstWin) { const [y, gp, by] = t.firstWin; add('first', 'History', `Where did ${t.name} win a grand prix for the first time?`, gp, shuffle(['British', 'Italian', 'Monaco', 'Belgian', 'German', 'French', 'Spanish', 'Hungarian', 'Canadian'], r).map(x => x + ' Grand Prix').filter(x => x !== gp), `First win: the ${y} ${gp}${by ? `, with ${by}` : ''}.`, { number: String(y).slice(2) }) }
   if (t.finals && t.finals.length > 4) for (const f of t.finals.slice(-14)) { const same = t.finals.filter(z => z.e === f.e && z.y === f.y); if (same.length === 1) add(`final:${f.e}:${f.y}`, 'Trophies', `Who did ${t.name} face in the ${f.y} ${f.e} final?`, f.o, shuffle(uniq(t.finals.map(z => z.o)), r).filter(o => o !== f.o), `${t.name} ${f.r === 'Won' ? 'beat' : 'lost to'} ${f.o}, ${f.s}.`) }
-  out.push(...bookQs(t, r), ...draftQs(t, r), ...tourQs(t, r))
+  out.push(...bookQs(t, r), ...draftQs(t, r), ...tourQs(t, r), ...cupQs(t, r))
   const rec = t.record
   if (rec?.first) add('rec:first', 'History', `Who did ${t.name} play in their first ever international?`, rec.first[1] === t.name ? rec.first[2] : rec.first[1], shuffle(t.boards.find(b => b.id === 'opp')?.rows.slice(0, 14).map(x => x.n) ?? [], r), `${rec.first[1]} ${rec.first[3]}-${rec.first[4]} ${rec.first[2]}, ${rec.first[0].slice(0, 4)}.`)
   if (rec?.big) add('rec:big', 'Records', `Who did ${t.name} beat ${rec.big[0]}-${rec.big[1]} for their biggest win?`, rec.big[2], shuffle(t.boards.find(b => b.id === 'opp')?.rows.map(x => x.n) ?? [], r), `${t.name} beat ${rec.big[2]} ${rec.big[0]}-${rec.big[1]} in ${rec.big[3]}.`)
@@ -206,6 +206,11 @@ const NICKPOOL: Partial<Record<Sport, string[]>> = {
 const bare = (s: string) => s.replace(/\s*\([^)]*\)/g, '').replace(/\s+(winners?|awards list)$/i, '').trim(), low = (s: string) => /^[A-Z][a-z]/.test(s) && !/^(Test|Gold|Silver|Cy |All|Team|Hart|Calder|Rookie|Most Valuable)/.test(s) ? s[0].toLowerCase() + s.slice(1) : s
 const PRIZE = /award|trophy|\bmvp\b|valuable|player of|rookie of|glove|slugger|medal|cy young|triple crown|\bboot\b/i, MADE = /all-star|all-nba|all-defensive|first team|second team|third team|all-rookie|all-pro|pro bowl|hall of fame|team of/i
 export const listAsk = (l: List, T: string): string => l.how ? l.how : l.id === 'qb' ? `Who started most games at quarterback for ${T} each season?` : l.kind === 'book' ? l.won ? `Name who won each of these for ${T}.` : `Name who holds each of these records for ${T}.` : l.kind === 'rank' ? `Name the ${l.rows.length} names on this list for ${T}.` : PRIZE.test(l.t) ? `Name who won it for ${T} each time.` : `Name who it was for ${T} each time.`
+/** "NFL sacks leaders, 2019" and "Ballon d'Or, top three, 1957" are not prizes somebody won, so they are asked another way. */
+const prize = (x: ListRow, T: string) => {
+  const led = /^(?:NBA|NFL|NHL|MLB) (.+) leaders, (.+)$/.exec(x.k!), top = /^(.+), top three, (.+)$/.exec(x.k!), n = parseInt(x.x?.find(z => z[0] === 'Place')?.[1] ?? '')
+  return led ? `Who from ${T} led the league in ${led[1]} in ${led[2]}?` : top && n ? `Who from ${T} came ${['first', 'second', 'third'][n - 1] ?? 'in the top three'} for the ${top[1].replace(/^The /, '')} in ${top[2]}?` : `Who won this for ${T}? ${x.k}`
+}
 export function bookQs(t: Team, r: Rnd = roll): Q[] {
   const out: Q[] = [], T = the(t), of = T.endsWith('s') ? `${T}'` : `${T}'s`
   const add = (id: string, topic: Topic, q: string, right: string, wrong: string[], why: string, print?: Q['print']) => { const x = options(right, wrong, r); if (x) out.push({ id: `${t.id}:${id}`, q: cap(q), ...x, why, topic, tid: t.id, print }) }
@@ -237,7 +242,7 @@ export function bookQs(t: Team, r: Rnd = roll): Q[] {
     } else for (const x of l.rows) {
       if (l.rows.filter(z => norm(z.k!) === norm(x.k!)).length > 1) continue // a tie or a shared prize has two right answers
       const fig = x.x?.find(z => z[0] === 'Record')?.[1], others = shuffle(names.filter(a => a !== x.a), r), k = low(x.k!)
-      add(`${id}:${norm(x.k!)}`, l.won ? 'Awards' : 'Records', l.won ? `Who won this for ${T}? ${x.k}` : `Who holds this record for ${T}? ${n}: ${k}`, x.a, others, `${x.k}: ${x.a}.${more(x)}`, { name: surname(x.a) })
+      add(`${id}:${norm(x.k!)}`, l.won ? 'Awards' : 'Records', l.won ? prize(x, T) : `Who holds this record for ${T}? ${n}: ${k}`, x.a, others, `${x.k}: ${x.a}.${more(x)}`, { name: surname(x.a) })
       const v = fig ? +fig.replace(/,/g, '') : NaN; if (v > 9 && Number.isInteger(v)) add(`${id}:v:${norm(x.k!)}`, 'Records', `${n}: ${k}. ${x.a} holds ${of} record. What is it?`, fmt(v), nearNumbers(v, r), `${x.k}: ${x.a}.${more(x)}`, { name: surname(x.a) })
     }
   }
@@ -256,13 +261,29 @@ export function draftQs(t: Team, r: Rnd = roll): Q[] {
   const rounds = Math.max(7, ...ds.map(d => d.r)); for (const d of late) add(`draft:r:${d.y}:${norm(d.n)}`, `In which round did ${T} find ${d.n} in ${d.y}?`, nth(d.r), shuffle([...Array(Math.min(rounds, d.r + 6)).keys()].map(i => i + 1).filter(k => k !== d.r && Math.abs(k - d.r) < 7), r).map(nth), about(d), print(d))
   return out
 }
+/* ---- World Cup squads: who went, who led them, who wore the famous numbers. */
+export function cupQs(t: Team, r: Rnd = roll): Q[] {
+  const out: Q[] = [], cs = t.cups ?? [], T = the(t), add = (id: string, q: string, right: string | undefined, wrong: string[], why: string, print?: Q['print']) => { if (!right) return; const x = options(right, wrong.filter(w => norm(w) !== norm(right)), r); if (x) out.push({ id: `${t.id}:${id}`, q: cap(q), ...x, why: why.replace(/\.\./g, '.'), topic: 'World Cups', tid: t.id, print }) }
+  const went = new Map<string, { n: string; y: number[] }>(); for (const c of cs) for (const [n] of c.p) { const k = norm(n), w = went.get(k) ?? { n, y: [] }; if (!w.y.includes(c.y)) w.y.push(c.y); went.set(k, w) }
+  const caps = uniq(cs.map(c => c.k ?? '').filter(Boolean)), bosses = uniq(cs.map(c => c.c ?? '').filter(Boolean)), seen = (n: string) => went.get(norm(n))!.y.join(', ')
+  for (const c of cs) {
+    const at = `${c.y} ${c.e}`, id = `cup:${c.y}${c.e[0]}`, names = c.p.map(x => x[0]), here = new Set(names.map(norm)), club = (n: string) => c.p.find(x => x[0] === n)?.[3] ?? ''
+    add(`${id}:captain`, `Who was captain of ${T} at the ${at}?`, c.k, [...shuffle(caps, r), ...shuffle(names, r)], `${at}: ${c.k}${club(c.k ?? '') ? `, then at ${club(c.k!)}` : ''}.`, { name: surname(c.k ?? ''), number: c.p.find(x => x[0] === c.k)?.[2] || undefined })
+    add(`${id}:boss`, `Who was in charge of ${T} at the ${at}?`, c.c, shuffle(bosses, r), `${at}: ${c.c}.${c.k ? ` The captain was ${c.k}.` : ''}`)
+    if (/^World Cup$/.test(c.e)) for (const no of [1, 7, 9, 10, 11]) { const x = c.p.filter(z => z[2] === no); if (x.length === 1) add(`${id}:no${no}`, `Who wore number ${no} for ${T} at the ${at}?`, x[0][0], shuffle(names, r), `${at}, number ${no}: ${x[0][0]}${x[0][3] ? `, of ${x[0][3]}` : ''}.`, { name: surname(x[0][0]), number: no }) }
+    const regular = c.p.filter(x => went.get(norm(x[0]))!.y.length > 1), away = shuffle([...went.values()].filter(w => !here.has(norm(w.n)) && w.y.length > 1).map(w => w.n), r); if (regular.length) { const x = pick(regular, r); add(`${id}:who`, `Which of these went to the ${at} with ${T}?`, x[0], away.length > 2 ? away : [], `${x[0]} went to World Cups in ${seen(x[0])}.`, { name: surname(x[0]) }) }
+    for (const n of uniq([c.k ?? '', ...c.p.filter(x => x[2] === 10 || went.get(norm(x[0]))!.y.length > 2).map(x => x[0])]).slice(0, 5)) { const f = club(n); if (f) add(`${id}:club:${norm(n)}`, `Which ${/T20|Cricket/.test(c.e) ? 'team' : 'club'} was ${n} with when picked for the ${at}?`, f, shuffle(uniq(c.p.map(x => x[3]).filter(z => z && !z.includes(f) && !f.includes(z))), r), `${at}: ${n}, ${f}.`, { name: surname(n) }) }
+  }
+  const top = [...went.values()].sort((a, b) => b.y.length - a.y.length); if (top.length > 5 && top[0].y.length > top[1].y.length) add('cup:most', `Who has been picked for the most World Cup squads with ${T}?`, top[0].n, top.slice(1, 7).map(x => x.n), `${top[0].n}: ${top[0].y.join(', ')}.`, { name: surname(top[0].n), number: top[0].y.length })
+  return out
+}
 /* ---- Tennis: the finals and the majors, year by year. */
 const ROUNDS = ['First round', 'Second round', 'Third round', 'Fourth round', 'Quarter-final', 'Semi-final', 'Final', 'Champion']
 export function tourQs(t: Team, r: Rnd = roll): Q[] {
-  const out: Q[] = [], f = t.tour ?? [], N = t.name, foes = uniq(f.map(x => x[3])), times = new Map<string, number>(), won = new Map<number, number>(); for (const x of f) { times.set(x[0] + x[1], (times.get(x[0] + x[1]) ?? 0) + 1); won.set(x[0], (won.get(x[0]) ?? 0) + x[2]) }
+  const out: Q[] = [], f = t.tour ?? [], N = t.name, foes = uniq(f.map(x => x[3])), times = new Map<string, number>(), won = new Map<number, number>(); for (const x of f) { { const k = x[0] + norm(x[1]); times.set(k, (times.get(k) ?? 0) + 1) }; won.set(x[0], (won.get(x[0]) ?? 0) + x[2]) }
   const add = (id: string, topic: Topic, q: string, right: string, wrong: string[], why: string, print?: Q['print']) => { const x = options(right, wrong, r); if (x) out.push({ id: `${t.id}:${id}`, q, ...x, why, topic, tid: t.id, print }) }
   for (const [y, e, w, o, s, sf] of f) {
-    if (times.get(y + e) !== 1) continue; const why = `${y} ${e}: ${N} ${w ? 'beat' : 'lost to'} ${o}${s ? `, ${s}` : ''}${sf ? `, on ${sf.toLowerCase()}` : ''}.`, near = shuffle(uniq(f.filter(z => Math.abs(z[0] - y) < 6).map(z => z[3])), r).filter(z => z !== o)
+    if (times.get(y + norm(e)) !== 1) continue; const why = `${y} ${e}: ${N} ${w ? 'beat' : 'lost to'} ${o}${s ? `, ${s}` : ''}${sf ? `, on ${sf.toLowerCase()}` : ''}.`, near = shuffle(uniq(f.filter(z => Math.abs(z[0] - y) < 6).map(z => z[3])), r).filter(z => z !== o)
     if (!(t.finals ?? []).some(z => z.y === y && z.e === e)) add(`tour:${y}:${norm(e)}`, 'Finals', w ? `Who did ${N} beat in the final at the ${y} ${e}?` : `Who beat ${N} in the final at the ${y} ${e}?`, o, [...near, ...shuffle(foes, r)], why, { name: surname(o), number: String(y).slice(2) })
   }
   const best = [...won].sort((a, b) => b[1] - a[1])
@@ -352,6 +373,7 @@ export function nameLists(t: Team): NameList[] {
   for (const y of uniq(first.map(d => Math.floor(d.y / 10) * 10)).reverse()) { const ds = first.filter(d => Math.floor(d.y / 10) * 10 === y); if (ds.length >= 6) push(`draft:${y}`, `First round picks of the ${y}s`, `Name the players ${T} took in the first round in the ${y}s.`, ds.slice(0, 24).map(d => ({ a: d.n, hint: `${d.y}, pick ${d.k}${d.col ? ', ' + d.col : ''}`, after: d.p }))) }
   push('late', 'Late picks who made it', 'Taken in round three or later. Not all of them made their name here.', late.slice(-24).map(d => ({ a: d.n, hint: `${d.y}, round ${d.r}, pick ${d.k}`, after: who(d) })))
   for (const y of uniq((t.tour ?? []).map(x => x[0])).reverse()) { const f = t.tour!.filter(x => x[0] === y); if (f.length >= 5) push(`tour:${y}`, `The finals of ${y}`, `Who was across the net in each ${t.name} final of ${y}?`, f.map(x => ({ a: x[3], hint: `${x[1]}, ${x[2] ? 'won' : 'lost'}`, after: x[4] }))) }
+  for (const c of [...t.cups ?? []].reverse()) push(`cup:${c.y}:${c.e[0]}`, `${c.y} ${c.e} squad`, `Name everyone ${T} took to the ${c.y} ${c.e}.`, c.p.map(x => ({ a: x[0], hint: [x[2] || '', x[1]].filter(Boolean).join('. '), after: x[3] || undefined })))
   for (const l of t.lists ?? []) { const most = l.how ? 60 : 30, rows = l.id === 'cars' ? l.rows.filter(x => !x.x?.some(z => z[0] === 'Also raced')) : l.rows; if (uniq(rows.map(x => x.a)).length >= 4) push(`book:${l.id}`, l.how && rows.length > most ? `${l.t}: the latest ${most}` : l.t, listAsk(l, T), rows.slice(l.kind === 'year' ? -most : 0).slice(0, most).map(x => ({ a: x.a, hint: l.kind === 'rank' ? `${fmt(x.v!, 'x')} ${l.u}` : l.kind === 'book' ? [x.k, x.x?.find(z => z[0] === 'Record')?.[1]].filter(Boolean).join(': ') : x.k!, after: (x.x ?? []).filter(z => l.kind !== 'book' || z[0] !== 'Record').map(z => z[1]).join(', ') || undefined }))) }
   return out
 }

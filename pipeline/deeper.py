@@ -85,10 +85,14 @@ def facts():
     for l in open(os.path.join(wiki.HERE, 'facts.txt'), encoding='utf8'):
         if l.strip() and l[0] != '#': i, q, a, o, w = (x.strip() for x in l.split(' | ')); out.setdefault(i, []).append(dict(q=q, a=a, o=[x.strip() for x in o.split(';')], w=w))
     return out
+def whole(x):
+    # drops the odd sentence that lost its last word along with a template, and tidies "the World Championship in."
+    x = re.sub(r'(?<=[a-z]{4}) in\.(?=$|\s+[A-Z])', lambda m: '.' if re.search(r'[A-Z][a-z]+$', x[:m.start()]) else m[0], x)
+    return re.sub(r'(?:(?<=[.!?] )|^)[^.!?]*\b(?:and|an?|the|from|between|against)\.(?=\s|$)\s*', '', x).strip()
 def one(r):
     import books, build
     p = os.path.join(build.OUT, 't', r['id'] + '.json'); t = json.load(open(p, encoding='utf8')); was = size(t['story']['chapters'])
-    t['story'] = story(r, t['story']); books.add(r, t); t['facts'] = facts().get(r['id'], []); json.dump(build.dashes(t), open(p, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+    t['story'] = story(r, t['story']); t['story']['chapters'] = [c for c in ({**c, 'p': [y for y in map(whole, c['p']) if y]} for c in t['story']['chapters']) if c['p']]; books.add(r, t); t['facts'] = facts().get(r['id'], []); json.dump(build.dashes(t), open(p, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     return r['id'], was, size(t['story']['chapters']), len(t.get('lists', [])), len(t.get('draft', [])), len(t.get('captains', [])), os.path.getsize(p) // 1024
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor

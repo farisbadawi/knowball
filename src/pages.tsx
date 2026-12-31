@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { cap, fmt, kitOf, load, loadSport, nick, span, terms, SPORTS, sportKit, sportName, surname, the, themeFor, useLoad, type Board, type Index, type Lite, type Sport, type SportData, type Team, type List } from './data'
+import { cap, fmt, kitOf, load, loadSport, nick, span, terms, SPORTS, sportKit, sportName, surname, the, themeFor, useLoad, type Board, type Cup, type Index, type Lite, type Sport, type SportData, type Team, type List } from './data'
 import { Crowd, hasGL, VIEWS } from './crowd'
 import { MODES, sportModes, teamModes, useCount, type ModeId } from './games'
 import { Led } from './arcade'
@@ -132,7 +132,7 @@ const sum = (t: Team, l: Lite) => {
   return [t.kind === 'person' ? Object.entries(t.person ?? {}).slice(0, 3).map(([k, v]) => `${v} ${k.toLowerCase()}`).join(', ') : i?.founded ? `Founded in ${i.founded}.` : '', i?.venue ? `Home: ${i.venue.name}${l.c && !i.venue.name.includes(l.c) ? ', ' + l.c : ''}.` : '', h.length ? `Won: ${h.join(', ')}.` : ''].filter(Boolean).map(x => /[.]$/.test(x) ? x : x + '.').join(' ')
 }
 
-const SHORT: Record<string, string> = { story: 'Story', trophies: 'Trophies', players: 'Players', squad: 'Squad', bosses: 'Managers', captains: 'Captains', retired: 'Numbers', finals: 'Finals', seasons2: 'Best years', draft: 'Draft', books: 'Records', majors: 'Majors', tour: 'Every final', ground: 'Ground', record: 'Record' }
+const SHORT: Record<string, string> = { story: 'Story', trophies: 'Trophies', players: 'Players', squad: 'Squad', bosses: 'Managers', captains: 'Captains', retired: 'Numbers', finals: 'Finals', seasons2: 'Best years', draft: 'Draft', books: 'Records', cups: 'World Cups', majors: 'Majors', tour: 'Every final', ground: 'Ground', record: 'Record' }
 const Sec = ({ id, h, children, play }: { id: string; h: string; children: ReactNode; play?: ReactNode }) => <section id={id} data-j={id === 'bosses' ? h : SHORT[id]} className="sec"><header><h2>{h}</h2>{play}</header><div>{children}</div></section>
 function File({ t, kit, lite }: { t: Team; kit: ReturnType<typeof kitOf>; lite: Lite; top?: unknown }) {
   const lists = useMemo(() => nameLists(t), [t]), fill = (p: string) => { const l = lists.find(l => l.id.startsWith(p)); return l ? <Link to={`/play/names/t/${t.id}?list=${encodeURIComponent(l.id)}`} className="tape btn">Name them from memory</Link> : null }
@@ -146,6 +146,7 @@ function File({ t, kit, lite }: { t: Team; kit: ReturnType<typeof kitOf>; lite: 
     {!!t.captains?.length && <Sec id="captains" h="Captains" play={fill('captains')}><Rows head={['Name', 'Years']} rows={t.captains.slice().reverse().map(b => [b.n, years(b)])} /></Sec>}
     {!!t.retired?.length && <Sec id="retired" h="Retired numbers" play={fill('retired')}><ul className="squadwall">{t.retired.map(p => <li key={p.no + p.n}><Shirt kit={kit} w={96} back print={{ number: p.no, name: surname(p.n) }} shadow={.16} /><b>{p.n}</b></li>)}</ul></Sec>}
     {!!t.finals?.length && !t.tour?.length && <Sec id="finals" h="Major finals"><Rows head={['Year', 'Tournament', 'Result', 'Opponent', 'Score']} rows={t.finals.slice().reverse().map(f => [f.y, f.e, f.r, f.o, f.s])} /></Sec>}
+    {!!t.cups?.length && <Sec id="cups" h="World Cup squads" play={fill('cup:')}><Squads cs={t.cups} /></Sec>}
     {t.slams && <Sec id="majors" h="At the majors"><Rows head={['Year', ...Object.keys(t.slams)]} rows={[...new Set(Object.values(t.slams).flatMap(l => l.map(x => x[0])))].sort((a, b) => b - a).map(y => [y, ...Object.values(t.slams!).map(l => l.find(x => x[0] === y)?.[1] ?? '')])} /></Sec>}
     {!!t.tour?.length && <Sec id="tour" h="Every final" play={fill('tour:')}><Rows head={['Year', 'Tournament', 'Result', 'Opponent', 'Score', 'Surface']} rows={t.tour.slice().reverse().map(x => [x[0], x[1], x[2] ? 'Won' : 'Lost', x[3], x[4], x[5]])} /></Sec>}
     {best.length > 3 && <Sec id="seasons2" h={t.sport === 'f1' ? 'Best seasons' : 'Best regular seasons'}><Rows head={['Season', 'Wins', ...(best[0].l != null ? ['Losses'] : [])]} rows={best.map(s => [s.y, s.w, ...(best[0].l != null ? [s.l ?? ''] : [])])} /></Sec>}
@@ -170,6 +171,12 @@ function Shelf({ ls }: { ls: List[] }) {
   return <><label className="shelfpick"><span>Show</span><select value={k} onChange={e => set(+e.target.value)}>{ls.map((x, i) => <option key={x.id} value={i}>{x.t}</option>)}</select></label>
     <Rows key={l.id} head={l.kind === 'rank' ? ['', l.head?.[1] ?? 'Name', cap(l.u === 'in total' ? 'Total' : l.u ?? ''), ...ex] : [l.head?.[0] ?? (l.kind === 'year' ? 'Year' : l.won ? 'Award' : 'Record'), l.head?.[1] ?? 'Name', ...ex.map(e => e === 'Record' ? 'Figure' : e)]} rows={rows.map((x, i) => [...(l.kind === 'rank' ? [i + 1, x.a, x.v == null ? '' : fmt(x.v, 'x')] : [x.k ?? '', x.a]), ...ex.map(e => x.x?.find(z => z[0] === e)?.[1] ?? '')])} />
     <p className="dim">{l.src}</p></>
+}
+function Squads({ cs }: { cs: Cup[] }) {
+  const [k, set] = useState(0), l = [...cs].reverse(), c = l[k] ?? l[0], no = c.p.some(x => x[2]), pos = c.p.some(x => x[1]), club = c.p.some(x => x[3])
+  return <><label className="shelfpick"><span>Show</span><select value={k} onChange={e => set(+e.target.value)}>{l.map((x, i) => <option key={x.y + x.e} value={i}>{x.y} {x.e}</option>)}</select></label>
+    {(c.c || c.k) && <p>{[c.k && `Captain: ${c.k}.`, c.c && `In charge: ${c.c}.`].filter(Boolean).join(' ')}</p>}
+    <Rows key={c.y + c.e} head={[...(no ? ['Number'] : []), 'Name', ...(pos ? ['Position'] : []), ...(club ? ['Club'] : [])]} rows={c.p.map(x => [...(no ? [x[2] || ''] : []), x[0], ...(pos ? [x[1]] : []), ...(club ? [x[3]] : [])])} /></>
 }
 function Boards({ bs }: { bs: Board[] }) {
   const [k, setK] = useState(0), [col, setCol] = useState(0), [q, setQ] = useState(''), [all, setAll] = useState(false), b = bs[k] ?? bs[0], low = b.cols[col]?.k === 'era'

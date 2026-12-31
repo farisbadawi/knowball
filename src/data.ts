@@ -14,6 +14,8 @@ export type Team = {
   id: string; name: string; short: string; sport: Sport; league: string; group: string; city: string; country: string; wiki: string; kind: 'team' | 'maker' | 'person'
   info?: { founded?: number; nick?: string[]; venue?: { name: string; cap?: number; op?: number; ll?: [number, number] } }
   boards: Board[]; squad?: SquadP[]; honours: Honour[]; bosses?: Boss[]; bossTitle?: string; retired?: { no: string; n: string }[]; captains?: Boss[]; lists?: List[]
+  /** World Cup squads: c is who was in charge, k the captain, p each player's name, position, shirt number and club. */
+  cups?: Cup[]
   /** Tennis finals: year, tournament, won, opponent, score, surface, month. And the round reached at each major by year. */
   tour?: [number, string, 0 | 1, string, string, string, number][]; slams?: Record<string, [number, string][]>
   draft?: { n: string; y: number; r: number; k: number; p?: string; col?: string; hof?: number }[]; seasons?: Season[]; finals?: { e: string; y: number; r: string; o: string; s: string }[]
@@ -30,6 +32,7 @@ export type List = { id: string; t: string; kind: 'year' | 'rank' | 'book'; rows
   /** A list can bring its own questions. ask: about the name, {k} is the row's label. val: about the number, {a} is the name. top: who comes first. fig: about one extra detail. how: what to type when filling it in. tp: the topic. */
   ask?: string; val?: string; top?: string; fig?: [string, string]; how?: string; head?: [string, string]; tp?: 'Cars' | 'Records' | 'History' | 'Awards' }
 export type Career = { n: string; p?: string; c?: string; b?: number; q: number; path: [string, number, number, number | null, number | null][] }
+export type Cup = { y: number; e: string; c?: string; k?: string; p: [string, string, number, string][] }
 export type SportData = { lists: List[]; careers: Career[] }
 export type Index = { built: string; teams: Lite[]; packs: Record<string, [string, string, string, number][]> }
 export type Sport = 'football' | 'basketball' | 'american-football' | 'baseball' | 'hockey' | 'f1' | 'tennis' | 'cricket' | 'rugby' | 'golf' | 'combat' | 'olympics' | 'cycling'

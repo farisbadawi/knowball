@@ -66,6 +66,7 @@ def read(lg, t):
                     seen.add((who, y[0], n, part, i)); ex = [[SAY.get(hd[j].lower(), hd[j][:1].upper() + hd[j][1:]), B.f(c[j])] for j in V if B.num(B.f(c[j])) is not None]
                     title = name(t)
                     if part: title = re.sub(r' Team$', '', title) + ' ' + part
+                    if rk is not None and 'records' in title: continue     # a table of team results, not a prize
                     if rk is not None: title += ', top three'; ex = [['Place', rank]]
                     if title: yield who, title, y[0], n, ex
 def drafts():

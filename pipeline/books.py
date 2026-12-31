@@ -227,6 +227,9 @@ def add(r, t):
     if r['league'] == 'tennis': import tour; tour.add(r, t)
     if r['league'] == 'f1': import racing; t['lists'] = racing.lists(r) + [l for l in ls if l['kind'] != 'year']
     if not t.get('lists'): t.pop('lists', None)
+    if r['league'] in ('football-nations', 'rugby', 'cricket'):
+        import squads; c = squads.cups(r); t.pop('cups', None)
+        if c: t['cups'] = c
     if r['league'] in ('nba', 'nfl', 'mlb', 'nhl'):
         p = picks(r, t)
         if len(p) >= 4: t['draft'] = p
