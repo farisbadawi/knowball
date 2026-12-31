@@ -86,7 +86,7 @@ def one(r):
         info = dict(founded=founded(r), nick=nick(r), venue=venue(r)); body['info'] = {k: v for k, v in info.items() if v}
     d['honours'] = tidy(d.get('honours', [])); body.update(d); body['story'] = story(r)
     for k in ('bosses', 'captains'):
-        if body.get(k): body[k] = [b for b in body[k] if '/' not in b['n'] and len(b['n']) > 3 and not re.search(r'committee|vacant|caretaker', b['n'], re.I) and not (b.get('t') and not b.get('s') and b['t'] - (b.get('f') or 0) > 21 and (b.get('f') or 0) > 1930) and (b.get('f') or 0) <= 2026 and (b.get('t') or 0) <= 2026 and (not b.get('t') or b['t'] >= (b.get('f') or 0))]
+        if body.get(k): body[k] = [b for b in body[k] if '/' not in b['n'] and len(b['n']) > 3 and not re.search(r'committee|vacant|caretaker', b['n'], re.I) and (b.get('f') or 0) <= 2026 and (b.get('t') or 0) <= 2026 and (not b.get('t') or b['t'] >= (b.get('f') or 0))]
     for k in ('squad', 'bosses', 'retired', 'captains', 'draft', 'seasons'):
         if k in body and not body[k]: body.pop(k)
     return r['id'], body, None

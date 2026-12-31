@@ -76,7 +76,7 @@ def years(s):
         a = int(m.group(1)); ys.append(a)
         if m.group(2):
             b = a // 100 * 100 + int(m.group(2)); ys.append(b if b >= a else b + 100)
-    now = bool(re.search(r'present|current|now\b|-\s*$', s.strip(), re.I))
+    now = bool(re.search(r'present|current|ongoing|incumbent|^active|- active|now\b|-\s*$', s.strip(), re.I))
     return (min(ys) if ys else None, None if now else (max(ys) if ys else None), now)
 
 def plain(wt):

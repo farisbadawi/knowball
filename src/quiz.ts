@@ -105,7 +105,7 @@ export function bank(t: Team, all: Lite[], r: Rnd = Math.random): Q[] {
       add(`when:${/^(test|odi)$/.test(b.id) ? b.id + ':' : ''}${norm(x.n)}`, 'Players', `When did ${x.n} play for ${T}${scope(b)}?`.replace('play for', t.kind === 'maker' ? 'drive for' : 'play for'), `${x.f} to ${x.t}`, others, did(t, b, b.cols[0], x), { name: surname(x.n) })
     }
     const home = b.rows.filter(x => x.c), abroad = home.slice(0, 30)
-    if (home.length >= 12 && t.league !== 'football-nations') for (const x of abroad.slice(0, 14)) if (x.c !== 'United States' || t.sport === 'hockey') add(`from:${norm(x.n)}`, 'Players', `Which country is ${x.n} from?`, x.c!, shuffle(uniq(home.map(z => z.c!)), r).filter(c => c !== x.c), `${x.n}${x.p ? ', ' + x.p.toLowerCase() : ''}, from ${nation(x.c!)}. ${did(t, b, b.cols[0], x)}`, { name: surname(x.n) })
+    if (home.length >= 12 && t.league !== 'football-nations') for (const x of abroad.slice(0, 14)) if (x.c !== 'United States' || t.sport === 'hockey') add(`from:${norm(x.n)}`, 'Players', `Which country is ${x.n} from?`, x.c!, shuffle(uniq(home.map(z => z.c!)), r).filter(c => c !== x.c), `${x.n}${x.p ? ', ' + x.p.toLowerCase() : ''}, from ${nation(x.c!)}. ${cap(did(t, b, b.cols[0], x).replace(x.n + ': ', ''))}`, { name: surname(x.n) })
   }
 
   for (const h of t.honours) {
@@ -278,7 +278,32 @@ export function match(rows: { a: string }[], typed: string, got: Set<number>, ye
   return rows.map((x, i) => !got.has(i) && (years ? x.a === g : accepts(x.a).includes(g)) ? i : -1).filter(i => i >= 0)
 }
 /** Is this exact text also the start of a longer answer that is still missing? Then wait. */
-export const ambiguous = (rows: { a: string }[], typed: string, got: Set<number>) => { const g = norm(typed); return g.length < 4 && rows.some((x, i) => !got.has(i) && accepts(x.a).some(a => a !== g && a.startsWith(g))) }
+export const ambiguous = (rows: { a: string }[], typed: string, got: Set<number>) => { const g = norm(typed); return rows.some((x, i) => !got.has(i) && !accepts(x.a).includes(g) && accepts(x.a).some(a => a.startsWith(g))) }
+/** Letters to add, drop, change or swap to get from one word to the other. Stops counting past 2. */
+export function slips(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 3
+  let p2: number[] = [], p = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i]
+    for (let j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + +(a[i - 1] !== b[j - 1])); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1) }
+    p2 = p; p = c
+  }
+  return Math.min(3, p[b.length])
+}
+/** One slip in a name of six letters or more, two in a long one. */
+const close = (g: string, answer: string) => g.length >= 6 && accepts(answer).some(a => a.length >= 6 && a[0] === g[0] && slips(g, a) <= (a.length >= 11 ? 2 : 1))
+/**
+ * Does this typing name the answer? "now" counts at once, so nobody has to press Enter. "pause" counts when the typing stops,
+ * because the same letters could still be the start of someone else ("James" on the way to "James Harden") or hold a small slip.
+ */
+export function spelled(typed: string, answer: string, others: string[]): 'now' | 'pause' | null {
+  const g = norm(typed); if (g.length < 2) return null
+  const more = (n: string) => { const k = ' ' + norm(n), i = k.indexOf(' ' + g); return i >= 0 && k.length > i + 1 + g.length }
+  if (accepts(answer).includes(g)) return g === norm(answer) ? others.some(n => norm(n).startsWith(g) && norm(n) !== g) ? 'pause' : 'now' : others.some(n => n !== answer && more(n)) ? 'pause' : 'now'
+  return close(g, answer) && !others.some(n => n !== answer && accepts(n).includes(g)) ? 'pause' : null
+}
+/** The same for a list with many answers: which missing ones does this name, allowing for a slip? */
+export const nearly = (rows: { a: string }[], typed: string, got: Set<number>) => { const g = norm(typed), m = rows.map((x, i) => !got.has(i) && close(g, x.a) ? i : -1).filter(i => i >= 0); return new Set(m.map(i => rows[i].a)).size === 1 && !rows.some((x, i) => got.has(i) && accepts(x.a).includes(g)) ? m : [] }
 export const km = (a: [number, number], b: [number, number]) => { const R = Math.PI / 180, x = Math.sin((b[0] - a[0]) * R / 2) ** 2 + Math.cos(a[0] * R) * Math.cos(b[0] * R) * Math.sin((b[1] - a[1]) * R / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)) }
 
 // ---------------------------------------------------------------- the story behind an answer

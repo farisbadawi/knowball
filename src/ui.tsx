@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { kitOf, loadIndex, loadPlayers, sportName, themeFor, useLoad, type Index, type Lite } from './data'
 import type { Kit } from './kit'
@@ -6,7 +7,17 @@ import { Shirt } from './shirt'
 import { streak, useSave } from './store'
 
 export const go = (h: string) => { location.hash = h }
-export function useHash() { const [h, set] = useState(location.hash.slice(1) || '/'); useEffect(() => { const f = () => { set(location.hash.slice(1) || '/'); scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, []); return h }
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+let press: [number, number] = [0, 0]; addEventListener('pointerdown', e => { press = [e.clientX, e.clientY] }, { capture: true, passive: true }); addEventListener('keydown', () => { const r = document.activeElement?.getBoundingClientRect(); if (r?.width) press = [r.left + r.width / 2, r.top + r.height / 2] }, true)
+export const pressed = () => press
+/** The new page is painted over the old one, starting from where you pressed. */
+function repaint(change: () => void) {
+  const d = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void>; ready: Promise<void> } }, root = document.documentElement
+  if (!d.startViewTransition || calm() || document.hidden) return change()
+  const [x, y] = press; root.style.setProperty('--px', x + 'px'); root.style.setProperty('--py', y + 'px'); root.style.setProperty('--pr', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 60 + 'px'); root.classList.add('wiping')
+  const t = d.startViewTransition(() => flushSync(change)); t.ready.catch(() => {}); t.finished.catch(() => {}).then(() => root.classList.remove('wiping'))
+}
+export function useHash() { const [h, set] = useState(location.hash.slice(1) || '/'); useEffect(() => { const f = () => repaint(() => { set(location.hash.slice(1) || '/'); scrollTo({ top: 0, behavior: 'instant' }) }); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, []); return h }
 /** Paint the room in this shirt's colour. */
 export function useWall(kit: Kit | null) {
   const key = kit && JSON.stringify(kit)
@@ -73,14 +84,17 @@ export function Search({ close }: { close: () => void }) {
 export const where = (t: Lite) => t.kd === 'person' ? `${sportName(t.sp)}, ${t.cc}` : t.lg === 'football-nations' || t.sp === 'cricket' || t.sp === 'rugby' ? `${sportName(t.sp)}, ${t.g}` : t.lg === 'football-clubs' ? `Football, ${t.cc}` : t.sp === 'f1' ? 'Formula 1' : `${t.lg.toUpperCase()}, ${t.c}`
 
 /** Type a name, pick from the matches. */
-export function Guess({ names, onPick, label, used }: { names: string[]; onPick: (n: string) => void; label: string; used?: string[] }) {
-  const [q, setQ] = useState(''), [at, setAt] = useState(0), ref = useRef<HTMLInputElement>(null)
+export function Guess({ names, onPick, label, used, hit }: { names: string[]; onPick: (n: string) => void; label: string; used?: string[]; hit?: (typed: string) => { n: string; when: 'now' | 'pause' } | null }) {
+  const [q, setQ] = useState(''), [at, setAt] = useState(0), ref = useRef<HTMLInputElement>(null), wait = useRef(0)
   const ks = useMemo(() => names.map(n => ' ' + norm(n)), [names]), g = norm(q)
   const hits = useMemo(() => { if (g.length < 2) return []; const o: string[] = []; for (let i = 0; i < names.length && o.length < 7; i++) if (ks[i].includes(' ' + g) && !used?.includes(names[i])) o.push(names[i]); return o }, [g, names, ks, used])
   useEffect(() => { if (matchMedia('(hover: hover)').matches) ref.current?.focus({ preventScroll: true }) }, [names])
-  const choose = (n: string) => { setQ(''); setAt(0); onPick(n) }
-  return <div className="guess"><input ref={ref} value={q} onChange={e => { setQ(e.target.value); setAt(0) }} placeholder={label} aria-label={label} autoComplete="off" autoCorrect="off" spellCheck={false} role="combobox" aria-expanded={hits.length > 0} aria-controls="ghits"
-    onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setAt(a => Math.min(hits.length - 1, a + 1)) } if (e.key === 'ArrowUp') { e.preventDefault(); setAt(a => Math.max(0, a - 1)) } if (e.key === 'Enter' && hits[at]) { e.preventDefault(); e.stopPropagation(); choose(hits[at]) } }} />
+  useEffect(() => () => clearTimeout(wait.current), [])
+  const choose = (n: string) => { clearTimeout(wait.current); setQ(''); setAt(0); onPick(n) }
+  // The right name counts as soon as it is spelled. A wrong one never sends itself: it still needs a tap or Enter.
+  const type = (x: string) => { clearTimeout(wait.current); setQ(x); setAt(0); const h = hit?.(x); if (!h) return; if (h.when === 'now') choose(h.n); else wait.current = window.setTimeout(() => choose(h.n), 750) }
+  return <div className="guess"><input ref={ref} value={q} onChange={e => type(e.target.value)} placeholder={label} aria-label={label} autoComplete="off" autoCorrect="off" spellCheck={false} role="combobox" aria-expanded={hits.length > 0} aria-controls="ghits"
+    onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); clearTimeout(wait.current); setAt(a => Math.min(hits.length - 1, a + 1)) } if (e.key === 'ArrowUp') { e.preventDefault(); clearTimeout(wait.current); setAt(a => Math.max(0, a - 1)) } if (e.key === 'Enter' && hits[at]) { e.preventDefault(); e.stopPropagation(); choose(hits[at]) } }} />
     {hits.length > 0 && <ul id="ghits" role="listbox">{hits.map((n, i) => <li key={n} role="option" aria-selected={i === at}><button tabIndex={-1} className={i === at ? 'on' : ''} onMouseEnter={() => setAt(i)} onClick={() => choose(n)}>{n}</button></li>)}</ul>}
     {g.length > 2 && !hits.length && <p className="none">No match. Check the spelling.</p>}</div>
 }

@@ -83,3 +83,5 @@ export const terms = (b: Boss) => {
 }
 export const span = (r: { f?: number; t?: number; d?: number }) => !r.f ? "" : r.d ? `debut ${r.f}` : r.t === 0 ? `since ${r.f}` : !r.t || r.t === r.f ? `in ${r.f}` : `${r.f} to ${r.t}`
 export const surname = (n: string) => { const w = n.replace(/ (Jr\.?|Sr\.?|II|III|IV)$/, '').split(' '); const i = w.findIndex((x, j) => j > 0 && /^(van|von|de|di|da|del|der|dos|la|le|mc|st\.?|ter|ten|el|al)$/i.test(x)); return (i > 0 ? w.slice(i) : w.slice(-1)).join(' ') }
+/** The short name people chant: Arsenal, Lakers, Brazil. */
+export const nick = (t: Lite) => t.lg === 'football-clubs' || t.sp === 'f1' || /^(nt|cr|ru)-/.test(t.id) ? t.n.replace(/^(Republic of|AC|FC) /, '') : t.n.startsWith(t.c) ? t.n.slice(t.c.length).trim() || t.n : t.n.split(' ').at(-1)!

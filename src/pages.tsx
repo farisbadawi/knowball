@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { cap, fmt, kitOf, load, loadSport, span, terms, SPORTS, sportKit, sportName, surname, the, themeFor, useLoad, type Board, type Index, type Lite, type Sport, type SportData, type Team } from './data'
-import { MODES, sportModes, teamModes, type ModeId } from './games'
+import { cap, fmt, kitOf, load, loadSport, nick, span, terms, SPORTS, sportKit, sportName, surname, the, themeFor, useLoad, type Board, type Index, type Lite, type Sport, type SportData, type Team } from './data'
+import { Crowd, hasGL, VIEWS } from './crowd'
+import { MODES, sportModes, teamModes, useCount, type ModeId } from './games'
 import { bank, listYears, nameLists, norm, seeded } from './quiz'
 import { Live, Rail, Shirt } from './shirt'
 import { known, setLast, setName, streak, today, useSave, wipe } from './store'
@@ -8,6 +9,13 @@ import { Fit, go, Link, plural, useTitle, useWall, where } from './ui'
 
 const FRONT = ['arsenal', 'los-angeles-lakers', 'nt-brazil', 'f1-ferrari', 'toronto-maple-leafs', 'barcelona', 'green-bay-packers', 'celtic', 'new-york-yankees', 'nt-argentina', 'golden-state-warriors', 'ru-new-zealand', 'borussia-dortmund', 'boston-celtics', 'manchester-city', 'san-francisco-49ers', 'nt-netherlands', 'chicago-bulls', 'juventus', 'f1-mclaren', 'los-angeles-dodgers', 'liverpool', 'cr-india', 'pittsburgh-steelers', 'real-madrid', 'edmonton-oilers', 'nt-japan', 'miami-heat', 'manchester-united', 'cr-australia', 'chelsea', 'philadelphia-eagles', 'inter-milan', 'nt-france']
 
+/** The name of the page, held up by the crowd. They have more than one sign with them. */
+function Banner({ kit, name, signs }: { kit: ReturnType<typeof kitOf>; name: string; signs: string[] }) {
+  const l = [...new Set(signs.filter(s => s && s.length < 19))], [i, setI] = useState(0)
+  useEffect(() => { if (l.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const t = setInterval(() => { if (scrollY < innerHeight * .5 && !document.hidden) setI(n => n + 1) }, 5200); return () => clearInterval(t) }, [l.length])
+  if (!hasGL()) return <div className="in"><Fit as="h1" max={300} min={48} vh={.27} className="disp name">{name}</Fit></div>
+  return <div className="banner"><h1 className="sr">{name}</h1><Crowd kit={kit} word={l[i % l.length] ?? name} view={VIEWS.name} className="full" at={[.12 + (i % 3) * .38, .9]} /></div>
+}
 export function Home({ search }: { search: () => void }) {
   const ix = useLoad<Index>('index'), s = useSave(), ts = useMemo(() => ix && ix !== 'error' ? (() => { const l = FRONT.map(id => ix.teams.find(t => t.id === id)).filter(Boolean) as Lite[], last = ix.teams.find(t => t.id === s.last); return last && !l.includes(last) ? [last, ...l] : l })() : [], [ix]), [at, setAt] = useState(() => 0)
   useEffect(() => { const i = ts.findIndex(t => t.id === s.last); if (i > 0) setAt(i) }, [ts]); const t = ts[at] ?? ts[0], kit = t ? kitOf(t.kit) : null; useWall(kit); useTitle('Knowball')
@@ -15,7 +23,7 @@ export function Home({ search }: { search: () => void }) {
   if (ix === 'error') return <main className="wide"><h1 className="q">The teams did not load.</h1><button className="go" onClick={() => location.reload()}>Try again</button></main>
   if (!ix || !t) return <main className="hero" />
   return <main><section className="hero" aria-roledescription="carousel" aria-label="Teams on the rail">
-      <div className="behind" aria-hidden><Fit max={330} min={60} vh={.3}>{t.kd === 'person' ? surname(t.n) : nick(t)}</Fit></div>
+      {hasGL() ? <Crowd kit={kit!} word={t.kd === 'person' ? surname(t.n) : nick(t)} view={VIEWS.home} className="full" at={[.5, .6]} /> : <div className="behind" aria-hidden><Fit max={330} min={60} vh={.3}>{t.kd === 'person' ? surname(t.n) : nick(t)}</Fit></div>}
       <Rail teams={ts} at={at} onAt={setAt} onOpen={() => go('/t/' + t.id)} />
       <div className="lead-in"><h1>How well do you know ball?</h1><p>{ix.teams.length} teams and athletes. Pick a shirt.</p></div>
       <div className="chosen" aria-live="polite"><p><b>{t.n}</b>{where(t)}</p><div className="row"><Link to={`/t/${t.id}`} className="go">{t.kd === 'person' ? 'Open their file' : 'Open this team'}</Link><button className="arrow" aria-label="Previous shirt" onClick={() => setAt((at - 1 + ts.length) % ts.length)}><Arrow flip /></button><button className="arrow" aria-label="Next shirt" onClick={() => setAt((at + 1) % ts.length)}><Arrow /></button></div></div>
@@ -25,7 +33,6 @@ export function Home({ search }: { search: () => void }) {
     <section className="paper"><div className="in"><h2 className="disp big2">Every sport</h2><SportRow ix={ix} /><p className="lead dark">Or <button className="inline" onClick={search}>search for any of 23,000 players</button> and see their record.</p></div></section>
   </main>
 }
-const nick = (t: Lite) => t.lg === 'football-clubs' || t.sp === 'f1' || /^(nt|cr|ru)-/.test(t.id) ? t.n.replace(/^(Republic of|AC|FC) /, '') : t.n.startsWith(t.c) ? t.n.slice(t.c.length).trim() || t.n : t.n.split(' ').at(-1)!
 const Arrow = ({ flip }: { flip?: boolean }) => <svg viewBox="0 0 24 24" width="22" height="22" style={flip ? { transform: 'scaleX(-1)' } : undefined} aria-hidden><path d="M4 12h15M13 5.5L19.5 12 13 18.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
 
 function DailyStrip() {
@@ -46,7 +53,7 @@ export function SportPage({ id }: { id: string }) {
   const groups = useMemo(() => { const m = new Map<string, Lite[]>(); if (ix && ix !== 'error') for (const t of ix.teams.filter(t => t.sp === id)) { const k = ['nba', 'nfl', 'mlb', 'nhl'].includes(t.lg) ? `${t.lg.toUpperCase()} ${t.g.replace(/^(NBA|NFL|MLB|NHL) /, '')}` : t.lg === 'football-nations' ? `National teams, ${t.g}` : t.g; m.set(k, [...m.get(k) ?? [], t]) } return [...m] }, [ix, id])
   if (!ix || ix === 'error' || !d) return <main className="wide"><p className="lead">Getting the kit out.</p></main>
   const ms = sportModes(id, d, ix)
-  return <main><section className="team-hero sport"><div className="in"><Fit as="h1" max={250} min={54} className="disp name">{sportName(id)}</Fit><ul className="waylist">{ms.map(m => <Way key={m} to={`/play/${m}/s/${id}`} m={m} best={s.best[`${m}:s:${id}`]} />)}</ul></div></section>
+  return <main><section className="team-hero sport"><Banner kit={kit} name={sportName(id)} signs={[sportName(id)]} /><div className="in"><ul className="waylist">{ms.map(m => <Way key={m} to={`/play/${m}/s/${id}`} m={m} best={s.best[`${m}:s:${id}`]} />)}</ul></div></section>
     {groups.length > 0 && <section className="paper"><div className="in">{groups.map(([g, l]) => <div key={g} className="rack"><h2>{g}</h2><ul>{l.map(t => <li key={t.id}><Link to={'/t/' + t.id}><Shirt kit={kitOf(t.kit)} w={104} shadow={.16} /><span>{t.n}</span></Link></li>)}</ul></div>)}</div></section>}
     {d.lists.length > 0 && <section className="paper lines"><div className="in"><h2 className="disp big2">Lists to learn</h2><ul className="lists dark">{d.lists.map(l => <ListItem key={l.id} l={l} sp={id} best={s.best[`names:${id}:${l.id}`]} />)}</ul></div></section>}</main>
 }
@@ -63,7 +70,7 @@ export function TeamPage({ id }: { id: string }) {
   if (t === 'error' || ix && !lite) return <main className="wide"><h1 className="q">There is no file for that team.</h1><button className="go" onClick={() => go('/')}>Back to the rail</button></main>
   if (!lite || !kit) return <main className="wide"><p className="lead">Getting the kit out.</p></main>
   const have = known(s, id), tt = t as Team | null, top = tt?.honours.slice(0, 2) ?? []
-  return <main><section className="team-hero"><div className="in"><Fit as="h1" max={300} min={48} vh={.27} className="disp name">{lite.n}</Fit>
+  return <main><section className="team-hero"><Banner kit={kit} name={lite.n} signs={[nick(lite), tt?.info?.founded ? `since ${tt.info.founded}` : '', lite.kd === 'person' ? '' : tt?.info?.nick?.[0] ?? '']} /><div className="in">
       <div className="th"><div className="stage"><Live kit={kit} print={{ name: lite.kd === 'person' ? surname(lite.n) : lite.s, number: tt?.info?.founded ? String(tt.info.founded).slice(2) : 1 }} /></div>
         <div className="tplay">{info && tt && <><p className="facts">{sum(tt, lite)}</p><div className="know"><p><b>{have}</b> of {info.n} facts learned</p><span><i style={{ width: `${Math.min(100, have / info.n * 100)}%` }} /></span></div><ul className="waylist">{info.ms.map(m => <Way key={m} to={`/play/${m}/t/${id}`} m={m} best={s.best[`${m}:t:${id}`]} />)}</ul></>}</div></div></div></section>
     {tt && <File t={tt} kit={kit} lite={lite} top={top} />}</main>
@@ -123,7 +130,7 @@ export function PlayerPage({ name }: { name: string }) {
   if (ids && !ids.length) return <main className="wide"><h1 className="q">{name} is not in the files yet.</h1><button className="go" onClick={() => go('/')}>Back to the rail</button></main>
   if (!ts || !ids || !kit) return <main className="wide"><p className="lead">Finding their shirt.</p></main>
   const no = ts.map(t => t.squad?.find(p => p.n === name)?.no ?? t.retired?.find(p => p.n === name)?.no).find(x => x != null && x !== ''), bio = ts.map(t => t.squad?.find(p => p.n === name)).find(Boolean), row = ts.flatMap(t => t.boards.flatMap(b => b.rows)).find(r => r.n === name && (r.p || r.c))
-  return <main><section className="team-hero"><div className="in"><Fit as="h1" max={260} min={48} className="disp name">{name}</Fit><div className="th"><div className="stage"><Live kit={kit} turned print={{ name: surname(name), number: no }} /></div><div className="tplay">
+  return <main><section className="team-hero"><Banner kit={kit} name={name} signs={[surname(name), no != null && no !== '' ? `number ${no}` : '', name]} /><div className="in"><div className="th"><div className="stage"><Live kit={kit} turned print={{ name: surname(name), number: no }} /></div><div className="tplay">
     <p className="facts">{[row?.p ?? bio?.p ?? car?.p, (row?.c ?? bio?.c ?? car?.c) && `from ${row?.c ?? bio?.c ?? car?.c}`, (bio?.b ?? car?.b) && `born in ${bio?.b ?? car?.b}`].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase())}</p>
     {ts.map((t, i) => { const th = themeFor(kitOf(ids[i].kit)), bs = t.boards.filter(b => !b.what).flatMap(b => { const rs = b.cols.map((c, j) => { const r = b.rows.find(r => r.n === name); if (!r || r.v[j] == null) return null; const rank = 1 + b.rows.filter(z => c.k === 'era' ? false : (z.v[j] ?? -1) > r.v[j]!).length; return { c, v: r.v[j]!, rank: c.k === 'era' || b.part ? 0 : rank, s: r.s1 ?? span(r) } }).filter(Boolean) as { c: Board['cols'][0]; v: number; rank: number; s: string }[]; return rs.length ? [{ b, rs }] : [] }), boss = t.bosses?.filter(b => b.n === name) ?? []
       return <article key={t.id} className="stint" style={{ background: th.paper, color: th.text }}><Shirt kit={kitOf(ids[i].kit)} w={86} shadow={.16} /><div><h2><Link to={'/t/' + t.id}>{t.name}</Link></h2>{bs[0]?.rs[0]?.s && <p>{cap(bs[0].rs[0].s)}</p>}{bs.map(({ b, rs }) => <div key={b.id}>{bs.length > 1 && <h3>{b.n}</h3>}<dl>{rs.map(x => <div key={x.c.k}><dt>{x.c.n}</dt><dd>{fmt(x.v, x.c.k)}{x.rank > 0 && x.rank <= 10 && <small>{x.rank === 1 ? 'the most on the list' : `number ${x.rank} on the list`}</small>}</dd></div>)}</dl></div>)}{boss.map((b, j) => <p key={j}>{(t.bossTitle ?? 'Managers').replace(/(ch)es$|s$/, '$1')}, {years(b)}{b.w ? `, ${b.w} wins` : ''}.</p>)}</div></article> })}

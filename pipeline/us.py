@@ -1,5 +1,5 @@
 """NBA, NFL, MLB, NHL and Formula 1 team files."""
-import csv, gzip, io, json, os, re, zipfile, collections
+import html, csv, gzip, io, json, os, re, zipfile, collections
 import wiki, tables as T
 import nba as nbaros
 RAW = os.path.join(wiki.CACHE, 'raw'); SEED = os.path.join(wiki.CACHE, 'careers')
@@ -24,6 +24,12 @@ def retired(s):
     out = []
     for m in re.finditer(r'\[\[([^|\]]+)\|(?:<[^>]+>)?(\d{1,2})(?:<[^>]+>)?\]\]', s): out.append({'no': m.group(2), 'n': T.name(m.group(1))})
     return out
+# Won their league, then lost the Super Bowl that followed.
+LOST = {('kansas-city-chiefs', 1966), ('las-vegas-raiders', 1967), ('indianapolis-colts', 1968)}
+def nbatitles(i, ys):
+    """Club infoboxes mix titles from two other leagues with NBA ones. Keep them apart."""
+    aba = [y for y in ys if (i, y) in {('brooklyn-nets', 1974), ('brooklyn-nets', 1976), ('indiana-pacers', 1970), ('indiana-pacers', 1972), ('indiana-pacers', 1973)}]; nbl = [y for y in ys if y < 1947 or (i, y) == ('los-angeles-lakers', 1948)]
+    return [{'n': 'NBA championship', 'y': [y for y in ys if y not in aba + nbl]}, {'n': 'ABA championship', 'y': aba}, {'n': 'NBL championship', 'y': nbl}]
 def runs(ys):
     """First and last year, plus each separate spell when there was a gap. Season by season rows are joined first."""
     ys = sorted(ys); gap = 1 if len(ys) > 3 else 0; out = [list(ys[0])]
@@ -36,8 +42,9 @@ def coaches(tid):
     """Head coach or manager tables: name, years, wins."""
     t = next((t for t in PLAN.get(tid, []) if re.search('coaches|managers', t)), None); own = bool(t); t = t or next((t for t in PLAN.get(tid, []) if 'records' in t), None); h = t and wiki.html(t, fetch=False)
     if not h: return []
-    best = []
+    got = []
     for head, hd, rows in T.tables(h):
+        if re.search(r'percentage|honours|trophies|most|by nationality|caretaker', head.split('  ')[-1][-60:], re.I) and own and len(rows) < 25: continue
         cn = T.col(hd, r'\bname$', r'^(coach|manager|head coach)', r'name|manager|coach', no='year|term|ref|caretaker|number|matches|career|national')
         cf = T.col(hd, r'\b(from|first|start)\b', no='game|loss|win'); ce = T.col(hd, r'^to$|until|\b(last|end|to)\b', no='game')
         ct = T.col(hd, r'term|tenure|career|period|stage', r'years?\b', r'^dates?$|season|^per\.?$', no=r'yrs|sort|total|no\.|caps|start|\bend\b|\bage\b|number') if cf is None else cf
@@ -46,11 +53,39 @@ def coaches(tid):
         out = {}
         for r in rows:
             if len(r) <= max(cn, ct): continue
-            n = T.name(r[cn]); f, l, now = T.years(r[ct] + (' - ' + r[ce] if cf is not None and ce is not None and ce < len(r) else ''))
-            if not n or not f or len(n) > 40 or re.search(r'\d|commit|commission|selection|vacant|various|none$|total', n, re.I) or n == r[0] == r[-1]: continue
+            # Several spells can share one cell: "1981-1986, 1990-1991, 2005-2006".
+            parts = [r[ct] + (' - ' + r[ce] if ce is not None and ce < len(r) else '')] if cf is not None else [p for p in re.split(r'[,;]', re.sub(r',\s*(?=$|present|current|ongoing|active)', ' - ', r[ct], flags=re.I)) if re.search(r'\d{4}', p)]
+            when = [T.years(p) for p in parts]; when = [(f, l, (now or (l or 0) > 2026) and not re.search('caretaker|interim', r[cn], re.I)) for f, l, now in when if f]; f = when[0][0] if when else None
+            who = [re.sub(r'[\s,&-]+$', '', T.name(x)) for x in r[cn].split(';')]; who = who[:1] if tid == 'nt-germany' else who   # Germany's table lists the assistants too
+            n = who[0]
+            if not n or not f or max(map(len, who)) > 40 or re.search(r'\d|commit|commission|selection|vacant|unknown|stadium|est[áa]dio|\barena\b|various|none$|total', ' '.join(who), re.I) or n == r[0] == r[-1]: continue
             w = T.num(r[cw]) if cw is not None and cw < len(r) else None
-            z = out.setdefault(n, {'n': n, 'y': [], 'w': None}); z['y'].append([f, 9999 if now else (l or f)]); z['w'] = (z['w'] or 0) + (w if isinstance(w, int) else 0) or None
-        if len(out) > len(best): best = list(out.values())
+            for n in filter(None, who):
+                z = out.setdefault(n, {'n': n, 'y': [], 'w': None}); z['y'] += [[f, 9999 if now else (l or f)] for f, l, now in when]; z['w'] = (z['w'] or 0) + (w if isinstance(w, int) else 0) or None
+        if out: got.append(out)
+    # Long lists come in several tables, one an era. Start with the biggest and add any that cover other years.
+    got.sort(key=len, reverse=True); best = {}
+    for out in got:
+        have = {y for b in best.values() for a, z in b['y'] for y in range(a, min(z, 2026) + 1)}; mine = [y for b in out.values() for a, z in b['y'] for y in range(a, min(z, 2026) + 1)]
+        if best and sum(y in have for y in mine) > len(mine) * .3: continue
+        for n, z in out.items():
+            if n in best: best[n]['y'] += z['y']; best[n]['w'] = (best[n]['w'] or 0) + (z['w'] or 0) or None
+            else: best[n] = z
+    best = list(best.values())
+    if own and len(best) < 5:
+        # Fall back to the box at the foot of the page: linked surname, then the years.
+        out = {}
+        for li in re.findall(r'<li>(.*?)</li>', h[h.find('navbox-inner'):] if 'navbox-inner' in h else '', re.S):
+            a = re.search(r'title="([^"]+)"', li); m = re.search(r'\(([^()]*\d{4}[^()]*)\)\s*$', re.sub(r'[\u2013\u2014]', '-', html.unescape(re.sub('<[^>]+>', '', li))).replace('\xa0', ' '))
+            if not a or not m or re.search('stadium|est[áa]dio|arena|ground|park$', a.group(1), re.I): continue
+            when = [T.years(p) for p in re.split('[,;]', m.group(1))]; n = T.name(html.unescape(a.group(1)))
+            if when[0][0]: out.setdefault(n, {'n': n, 'y': [], 'w': None})['y'] += [[f, 9999 if now else (l or f)] for f, l, now in when if f]
+        if len(out) > 15: best = list(out.values())
+    # A records page often names only the longest serving. That is not a list of managers, so leave it out.
+    if not own and best:
+        have = {y for b in best for a, z in b['y'] for y in range(a, min(z, 2026) + 1)}
+        if len(best) < 15 and max(have) - min(have) > 25 or len(have) < .7 * (max(have) - min(have) + 1): return []
+    if own and len(best) < 5 and best and 2026 - min(min(b['y'])[0] for b in best) > 40: return []
     return [dict(n=b['n'], **runs(b['y']), **({'w': b['w']} if b['w'] else {})) for b in sorted(best, key=lambda x: min(x['y']))]
 
 # ------------------------------------------------------------------ NHL
@@ -192,7 +227,7 @@ def nfl(r):
         if g['game_type'] != 'REG' or g['home_score'] in ('', 'NA'): continue
         for me, you, tm in ((g['home_score'], g['away_score'], g['home_team']), (g['away_score'], g['home_score'], g['away_team'])):
             if NFLA.get(tm, tm) == a: s = seas.setdefault(g['season'], [0, 0, 0]); s[0 if float(me) > float(you) else 1 if float(me) < float(you) else 2] += 1
-    return dict(boards=boards, draft=sorted(dr, key=lambda d: d['y']), honours=[{'n': 'Super Bowl', 'y': sb, 'note': 'season'}, {'n': 'League championships before the Super Bowl', 'y': [y for y in lc if y not in sb and y < 1970]}, {'n': 'Conference titles', 'y': cc}], squad=squad, bosses=coaches(r['id']), bossTitle='Head coaches', retired=nflret(wt), seasons=[dict(y=k, w=v[0], l=v[1], d=v[2]) for k, v in sorted(seas.items())], src=['nflverse'])
+    return dict(boards=boards, draft=sorted(dr, key=lambda d: d['y']), honours=[{'n': 'Super Bowl', 'y': [y for y in sb if (r['id'], y) not in LOST], 'note': 'season'}, {'n': 'League championships before the Super Bowl', 'y': sorted({y for y in lc if y not in sb and y < 1970} | {y for i, y in LOST if i == r['id']})}, {'n': 'Conference titles', 'y': cc}], squad=squad, bosses=coaches(r['id']), bossTitle='Head coaches', retired=nflret(wt), seasons=[dict(y=k, w=v[0], l=v[1], d=v[2]) for k, v in sorted(seas.items())], src=['nflverse'])
 def nflret(wt):
     out = {}
     for m in re.finditer(r'\n\|-?[^\n]*\n(?:[!|][^\n|]*\|)?\s*[!|]?\s*(?:[^\n|]*\|)?\s*\'*(\d{1,2})\'*\s*(?:\n\||\|\|)\s*(?:[^\n|]*\|)?\s*(?:\{\{sortname\|([^|}]+)\|([^|}]+)[^}]*\}\}|\'*\[\[([^|\]]+)(?:\|([^\]]+))?\]\])', wt[wt.lower().find('retired numbers'):][:9000]):
@@ -218,7 +253,7 @@ def nba(r):
         for k, rs in nbaros.leaders(text).items():
             nm, un = {'pts': ('Points', 'points'), 'reb': ('Rebounds', 'rebounds'), 'ast': ('Assists', 'assists'), 'gp': ('Games', 'games')}[k]
             boards.append({'id': 'top-' + k, 'n': 'All-time ' + un, 'cols': [C(k, nm, un)], 'rows': [mk(by[n], [v]) if n in by else row(n, None, None, None, None, [v]) for n, v in rs]})
-    return dict(boards=boards, squad=squad, honours=[{'n': 'NBA championship', 'y': yrs(infobox(wt, 'league_champs'))}, {'n': 'Conference titles', 'y': yrs(infobox(wt, 'conf_champs'))}], bosses=coaches(r['id']), bossTitle='Head coaches', retired=retired(infobox(wt, 'ret_nums')), src=['Wikipedia'])
+    return dict(boards=boards, squad=squad, honours=[*nbatitles(r['id'], yrs(infobox(wt, 'league_champs'))), {'n': 'Conference titles', 'y': yrs(infobox(wt, 'conf_champs'))}], bosses=coaches(r['id']), bossTitle='Head coaches', retired=retired(infobox(wt, 'ret_nums')), src=['Wikipedia'])
 
 # ------------------------------------------------------------------ Formula 1
 _f1 = {}

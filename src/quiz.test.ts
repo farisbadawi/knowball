@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { accepts, bank, choose, events, km, listBank, match, nameLists, nearNumbers, nearYears, norm, seeded, sentences, sportLists, tell } from './quiz'
+import { accepts, bank, choose, events, km, listBank, match, nameLists, nearNumbers, nearYears, norm, seeded, sentences, sportLists, tell, spelled, ambiguous, nearly } from './quiz'
 import type { Index, SportData, Team } from './data'
 const J = <T,>(p: string) => JSON.parse(readFileSync('public/data/' + p, 'utf8')) as T
 const idx = J<Index>('index.json'), teams = readdirSync('public/data/t').map(f => J<Team>('t/' + f)), sports = readdirSync('public/data/s').map(f => [f.replace('.json', ''), J<SportData>('s/' + f)] as const)
@@ -29,6 +29,16 @@ describe('every team', () => {
     console.log('team questions', total, 'thin:', thin.join(', ')); expect(thin.length).toBeLessThan(12)
   })
   it('names every trophy', () => { for (const t of teams) for (const h of t.honours) expect(h.n, t.id).not.toMatch(/^(champions?|winners?|promoted|play-?off.*|titles?)$|^\W|\|/i) })
+  it('gives each league one champion a year', () => {
+    for (const [lg, cup] of [['nba', 'NBA championship'], ['mlb', 'World Series'], ['nhl', 'Stanley Cup'], ['nfl', 'Super Bowl']]) {
+      const won = new Map<number, string>(); for (const t of teams.filter(t => t.league === lg)) for (const h of t.honours) if (h.n === cup) for (const y of h.y ?? []) { expect(won.get(y), `${cup} ${y}: ${t.id}`).toBe(undefined); won.set(y, t.id) }
+      expect(won.size).toBeGreaterThan(55)
+    }
+  })
+  it('keeps the people who stayed longest', () => {
+    for (const [id, n, f, to] of [['arsenal', 'Arsène Wenger', 1996, 2018], ['manchester-united', 'Alex Ferguson', 1986, 2013], ['san-antonio-spurs', 'Gregg Popovich', 1996, 2025], ['new-england-patriots', 'Bill Belichick', 2000, 2023], ['miami-dolphins', 'Don Shula', 1970, 1995], ['dallas-cowboys', 'Tom Landry', 1960, 1988], ['utah-jazz', 'Jerry Sloan', 1988, 2011]] as const) expect(teams.find(t => t.id === id)!.bosses!.find(b => b.n === n), n).toMatchObject({ f, t: to })
+    for (const t of teams) for (const b of t.bosses ?? []) { expect(b.n, t.id).not.toMatch(/[;/]|stadium/i); if (b.f && b.t && !b.s && !b.g) expect(b.t - b.f, `${t.id} ${b.n}`).toBeLessThan(52) }
+  })
   it('makes lists that can be completed', () => { for (const t of teams) for (const l of nameLists(t)) { const got = new Set<number>(); for (const x of l.rows) for (const i of match(l.rows, x.a, got, l.years)) got.add(i); expect(got.size, t.id + l.id).toBe(l.rows.length) } })
   it('finds dated events with one year each', () => { const n = teams.map(t => events(t).length); expect(n.reduce((a, b) => a + b)).toBeGreaterThan(2500) })
 })
@@ -54,5 +64,14 @@ describe('the story behind an answer', () => {
     let hit = 0, all = 0; const show: string[] = []
     for (const t of teams.filter((_, i) => i % 6 === 0 || i === 20)) for (const q of bank(t, idx.teams, seeded(3))) { all++; const s = tell(t, q); if (!s) continue; hit++; expect(s.length).toBeLessThan(290); expect(q.why).not.toContain(s); if (/^(1[89]|20)\d\d$/.test(q.o[q.a])) expect(s).toContain(q.o[q.a]); if (hit % 97 === 0) show.push(`${q.q} [${q.o[q.a]}]\n     ${s}`) }
     if (process.env.SHOW) console.log(hit, 'of', all, '\n' + show.join('\n')); expect(hit / all).toBeGreaterThan(.05)
+  })
+  it('counts a name the moment it is spelled', () => {
+    const nba = ['LeBron James', 'James Harden', 'Stephen Curry', 'Giannis Antetokounmpo'], ars = ['Thierry Henry', 'Henrikh Mkhitaryan', 'Son Heung-min', 'Mesut Özil', 'Robert Pires', 'Santi Cazorla']
+    expect(spelled('thierry henry', 'Thierry Henry', ars)).toBe('now'); expect(spelled('HENRY', 'Thierry Henry', ars)).toBe('now'); expect(spelled('henr', 'Thierry Henry', ars)).toBe(null)
+    expect(spelled('ozil', 'Mesut Özil', ars)).toBe('now'); expect(spelled('curry', 'Stephen Curry', nba)).toBe('now')
+    expect(spelled('james', 'LeBron James', nba)).toBe('pause'); expect(spelled('james h', 'LeBron James', nba)).toBe(null); expect(spelled('lebron james', 'LeBron James', nba)).toBe('now')
+    expect(spelled('antetokunmpo', 'Giannis Antetokounmpo', nba)).toBe('pause'); expect(spelled('cazrola', 'Santi Cazorla', ars)).toBe('pause'); expect(spelled('pirse', 'Robert Pires', ars)).toBe(null); expect(spelled('cazorla', 'Thierry Henry', ars)).toBe(null)
+    const rows = [{ a: 'Ronaldo' }, { a: 'Ronaldinho' }, { a: 'Zinedine Zidane' }], none = new Set<number>()
+    expect(ambiguous(rows, 'ronaldo', none)).toBe(false); expect(match(rows, 'zidane', none)).toEqual([2]); expect(nearly(rows, 'zidnae', none)).toEqual([2]); expect(nearly(rows, 'zidnae', new Set([2]))).toEqual([])
   })
 })

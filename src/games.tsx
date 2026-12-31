@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { mix } from './color'
 import { photograph } from './cloth'
-import { fmt, kitOf, loadSport, SPORTS, sportKit, sportName, surname, the, themeFor, useLoad, type Career, type Index, type Lite, type Sport, type SportData, type Team } from './data'
+import { fmt, kitOf, loadSport, nick, SPORTS, sportKit, sportName, surname, the, themeFor, useLoad, type Career, type Index, type Lite, type Sport, type SportData, type Team } from './data'
+import { cheer, Crowd, groan, hasGL, hush, party, useShout, VIEWS } from './crowd'
 import type { Kit, Print } from './kit'
 import { clues, estimates, estScore, ladders, makeGrid, makeGroups, makeOrder, showV, type Grid, type Group, type Ladder } from './puzzles'
-import { ambiguous, bank, choose, hash, km, listBank, match, nameLists, nation, norm, pick, seeded, shuffle, sportLists, tell, type NameList, type Q } from './quiz'
+import { ambiguous, bank, choose, hash, km, listBank, match, nameLists, nation, nearly, norm, pick, seeded, shuffle, spelled, sportLists, tell, type NameList, type Q } from './quiz'
 import { calm, Live, Shirt, type LiveApi } from './shirt'
 import { finish, finishDaily, getSave, level, record, today, useSave } from './store'
 import { Booked, Cards, Fit, go, Guess, Link, plural, useTitle, useWall } from './ui'
@@ -49,7 +50,7 @@ export function Quiz({ qs, t, live, end, sudden, paint, kits }: { qs: Q[]; t?: T
   const [i, setI] = useState(0), [got, setGot] = useState<number | null>(null), [marks, setMarks] = useState<number[]>([]), [miss, setMiss] = useState<Miss[]>([]), q = qs[i], bad = marks.filter(m => !m).length, next = useRef<HTMLButtonElement>(null)
   useEffect(() => { if (kits?.[i]) paint?.(kits[i]!) }, [i])
   const answer = (k: number) => {
-    if (got != null) return; const ok = k === q.a; setGot(k); record(q, ok); setMarks(m => [...m, ok ? 1 : 0]); if (!ok) setMiss(m => [...m, { q: q.q, a: q.o[q.a] }]); live.current?.show(printFor(q)); setTimeout(() => next.current?.focus({ preventScroll: true }), 60)
+    if (got != null) return; const ok = k === q.a; setGot(k); record(q, ok); setMarks(m => [...m, ok ? 1 : 0]); if (!ok) setMiss(m => [...m, { q: q.q, a: q.o[q.a] }]); live.current?.show(printFor(q)); if (ok) cheer(document.querySelectorAll('.tapes .tape')[k]); else groan(); setTimeout(() => next.current?.focus({ preventScroll: true }), 60)
   }
   const on = () => { const over = sudden ? bad >= 2 || i + 1 >= qs.length : i + 1 >= qs.length; if (over) return end({ score: marks.filter(Boolean).length, of: sudden ? undefined : qs.length, what: sudden ? 'right before your second card' : 'right', missed: miss, marks }); setI(i + 1); setGot(null); live.current?.front() }
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement) return; const k = +e.key; if (k >= 1 && k <= 4 && got == null) answer(k - 1) }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) })
@@ -57,8 +58,8 @@ export function Quiz({ qs, t, live, end, sudden, paint, kits }: { qs: Q[]; t?: T
   const long = q.q.length > 110
   return <section className="quiz"><Booked show={got != null && got !== q.a ? i + 1 : 0} red={sudden && bad >= 2} />
     {sudden ? <div className="meter"><b>{marks.filter(Boolean).length} right</b><Cards n={bad} /></div> : <div className="meter" role="img" aria-label={`Question ${i + 1} of ${qs.length}`}><b>{i + 1} of {qs.length}</b><span className="pips">{qs.map((_, k) => <i key={k} className={k < marks.length ? marks[k] ? 'ok' : 'no' : k === i ? 'now' : ''} />)}</span></div>}
-    <h2 className={long ? 'q long' : 'q'}>{q.q.startsWith('Fill in the year. ') ? <><small>Fill in the year</small>{q.q.slice(18)}</> : q.q}</h2>
-    <div className="tapes">{q.o.map((o, k) => <button key={q.id + k} className={'tape' + (got == null ? '' : k === q.a ? ' right' : k === got ? ' wrong' : ' dim')} disabled={got != null} onClick={() => answer(k)}><kbd>{k + 1}</kbd>{o}</button>)}</div>
+    <h2 key={'q' + i} className={(long ? 'q long' : 'q') + ' in-q'}>{q.q.startsWith('Fill in the year. ') ? <><small>Fill in the year</small>{q.q.slice(18)}</> : q.q}</h2>
+    <div className="tapes">{q.o.map((o, k) => <button key={q.id + k} style={{ animationDelay: 90 + k * 55 + 'ms' }} className={'tape' + (got == null ? '' : k === q.a ? ' right' : k === got ? ' wrong' : ' dim')} disabled={got != null} onClick={() => answer(k)}><kbd>{k + 1}</kbd>{o}</button>)}</div>
     <div className="why" aria-live="polite">{got != null && <><p><b>{got === q.a ? 'Right.' : `It was ${q.o[q.a]}.`}</b> {q.why}</p>{t && <Tale t={t} q={q} />}<button ref={next} className="go" onClick={on}>{sudden && bad >= 2 || i + 1 >= qs.length ? 'See your result' : 'Next question'}</button></>}</div>
   </section>
 }
@@ -72,14 +73,16 @@ function Names({ t, sd, sp, end }: P) {
   return <Fill l={l} id={pre + l.id} end={end} back={() => setL(null)} />
 }
 function Fill({ l, id, end, back }: { l: NameList; id: string; end: P['end']; back: () => void }) {
-  const [got, setGot] = useState<Set<number>>(new Set()), [v, setV] = useState(''), [over, setOver] = useState(false), [clock, setClock] = useState(true), [just, setJust] = useState<number[]>([]), ref = useRef<HTMLInputElement>(null)
+  const [got, setGot] = useState<Set<number>>(new Set()), [v, setV] = useState(''), [over, setOver] = useState(false), [clock, setClock] = useState(true), [just, setJust] = useState<number[]>([]), [no, setNo] = useState(false), ref = useRef<HTMLInputElement>(null)
   const secs = Math.min(600, Math.max(60, Math.ceil(l.rows.length * (l.years ? 8 : 13) / 30) * 30)), left = useClock(secs, clock && !over, () => setOver(true)), full = got.size === l.rows.length
   useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
   useEffect(() => { if (full) setOver(true) }, [full])
   useEffect(() => { if (over) finish(id, Math.round(got.size / l.rows.length * 100)) }, [over])
-  const type = (x: string, force = false) => { const m = match(l.rows, x, got, l.years); if (m.length && (force || !ambiguous(l.rows, x, got))) { setGot(new Set([...got, ...m])); setJust(m); setV('') } else setV(x) }
+  const wait = useRef(0), land = (m: number[]) => { setGot(g => new Set([...g, ...m])); setJust(m); setV(''); cheer(null, { sign: false, paper: .6 }) }
+  useEffect(() => () => clearTimeout(wait.current), [])
+  const type = (x: string, force = false) => { clearTimeout(wait.current); const m = match(l.rows, x, got, l.years); if (m.length && (force || !ambiguous(l.rows, x, got))) return land(m); setV(x); const near = m.length ? m : l.years ? [] : nearly(l.rows, x, got); if (near.length) { if (force) land(near); else wait.current = window.setTimeout(() => land(near), 750) } }
   return <section className="wide fill">
-    <div className="fillbar"><div><h2 className="q">{l.ask}</h2></div><div className="fillin">{over ? <button className="go" onClick={() => end({ score: got.size, of: l.rows.length, what: l.t.toLowerCase(), missed: l.rows.filter((_, i) => !got.has(i)).slice(0, 12).map(x => ({ q: x.hint || l.t, a: x.a })) })}>See your result</button> : <input ref={ref} value={v} onChange={e => type(e.target.value)} onKeyDown={e => e.key === 'Enter' && type(v, true)} placeholder={l.years ? 'Type a year' : 'Type a name. The surname is enough.'} inputMode={l.years ? 'numeric' : undefined} aria-label={l.ask} autoComplete="off" autoCorrect="off" spellCheck={false} />}
+    <div className="fillbar"><div><h2 className="q">{l.ask}</h2></div><div className="fillin">{over ? <button className="go" onClick={() => end({ score: got.size, of: l.rows.length, what: l.t.toLowerCase(), missed: l.rows.filter((_, i) => !got.has(i)).slice(0, 12).map(x => ({ q: x.hint || l.t, a: x.a })) })}>See your result</button> : <input ref={ref} value={v} onChange={e => type(e.target.value)} className={no ? 'nope' : ''} onAnimationEnd={() => setNo(false)} onKeyDown={e => { if (e.key !== 'Enter' || !v) return; const had = match(l.rows, v, got, l.years).length || nearly(l.rows, v, got).length; type(v, true); if (!had) { setNo(true); e.currentTarget.select() } }} placeholder={l.years ? 'Type a year' : 'Type a name. The surname is enough.'} inputMode={l.years ? 'numeric' : undefined} aria-label={l.ask} autoComplete="off" autoCorrect="off" spellCheck={false} />}
       <b className="count" aria-live="polite">{got.size} of {l.rows.length}</b><button className="plain" onClick={() => setClock(c => !c)} aria-pressed={clock} disabled={over}>{clock ? mmss(left) : 'No clock'}</button>{over ? <button className="plain" onClick={back}>Other lists</button> : <button className="plain" onClick={() => setOver(true)}>Give up</button>}</div></div>
     <ol className={'slots' + (l.years ? ' years' : '')}>{l.rows.map((x, i) => <li key={i} className={got.has(i) ? 'on' + (just.includes(i) ? ' just' : '') : over ? 'gone' : ''}><span className="hint">{x.hint}</span><b>{got.has(i) || over ? x.a : ''}</b>{(got.has(i) || over) && x.after && <small>{x.after}</small>}</li>)}</ol>
   </section>
@@ -91,7 +94,7 @@ function SheetGame({ t, end }: P) {
   const tap = (no: string) => {
     if (!p || done[no] != null) return; const ok = no === String(p.no)
     if (!ok && tries === 0) { setBad(no); setTries(1); setTimeout(() => setBad(null), 600); return }
-    record({ id: `${t!.id}:no:${norm(p.n)}` }, ok); if (!ok) miss.current.push({ q: `Number ${p.no}`, a: p.n })
+    record({ id: `${t!.id}:no:${norm(p.n)}` }, ok); if (ok) cheer(); else groan(); if (!ok) miss.current.push({ q: `Number ${p.no}`, a: p.n })
     setDone(d => ({ ...d, [String(p.no)]: ok })); setTries(0); setI(i + 1)
   }
   const right = Object.values(done).filter(Boolean).length
@@ -104,7 +107,7 @@ function Higher({ t, sd, sp, ix, end }: P) {
   const ls = useMemo(() => ladders(t, sd?.lists), []), [l, setL] = useState<Ladder>(() => pick(ls)), fresh = (not: string[]) => pick(l.rows.filter(x => !not.includes(x.n)))
   const [a, setA] = useState(() => pick(l.rows)), [b, setB] = useState(() => pick(l.rows.filter(x => x.n !== a.n && x.v !== a.v))), [got, setGot] = useState<boolean | null>(null), [n, setN] = useState(0), [bad, setBad] = useState(0), miss = useRef<Miss[]>([])
   const kit = t ? kitOf(ix.teams.find(x => x.id === t.id)!.kit) : sportKit(sp), num = (v: number) => v < 1000 && Number.isInteger(v) ? v : undefined
-  const say = (more: boolean) => { if (got != null) return; const ok = more === b.v > a.v; setGot(ok); if (ok) setN(n + 1); else { setBad(bad + 1); miss.current.push({ q: l.ask, a: `${b.n} ${showV(l, b.v)}, ${a.n} ${showV(l, a.v)}` }) } }
+  const say = (more: boolean) => { if (got != null) return; const ok = more === b.v > a.v; setGot(ok); if (ok) cheer(); else groan(); if (ok) setN(n + 1); else { setBad(bad + 1); miss.current.push({ q: l.ask, a: `${b.n} ${showV(l, b.v)}, ${a.n} ${showV(l, a.v)}` }) } }
   const on = () => { if (bad >= 2) return end({ score: n, what: 'right before your second card', missed: miss.current }); setGot(null); if ((n + bad) % 5 === 0 && ls.length > 1) { const k = pick(ls.filter(x => x !== l)), p = pick(k.rows); setL(k); setA(p); setB(pick(k.rows.filter(x => x.n !== p.n && x.v !== p.v))) } else { setA(b); setB(fresh([a.n, b.n, ...l.rows.filter(x => x.v === b.v).map(x => x.n)])) } }
   return <section className="wide higher"><Booked show={got === false ? n + bad : 0} red={bad >= 2} /><div className="meter"><b>{n} right</b><Cards n={bad} /></div><h2 className="q">{l.ask}</h2>
     <div className="duel"><figure><Shirt kit={kit} w={260} back print={{ number: num(a.v), name: surname(a.n) }} shadow={.24} /><figcaption><b>{a.n}</b><span className="val">{showV(l, a.v)}</span><small>{l.unit}</small></figcaption></figure>
@@ -114,7 +117,7 @@ function Higher({ t, sd, sp, ix, end }: P) {
 
 function Order({ t, sd, end }: P) {
   const ls = useMemo(() => ladders(t, sd?.lists), []), rounds = useMemo(() => Array.from({ length: 4 }, () => makeOrder(ls)!), []), [i, setI] = useState(0), [seq, setSeq] = useState<number[]>([]), [pts, setPts] = useState(0), miss = useRef<Miss[]>([]), { l, rows } = rounds[i], best = rows.map((_, k) => k).sort((a, b) => rows[b].v - rows[a].v), full = seq.length === rows.length, right = full ? seq.filter((k, j) => best[j] === k).length : 0
-  const tap = (k: number) => { if (full) return; const s = seq.includes(k) ? seq.filter(x => x !== k) : [...seq, k]; setSeq(s); if (s.length === rows.length) { const r = s.filter((x, j) => best[j] === x).length; setPts(p => p + r); if (r < 5) miss.current.push({ q: l.ask, a: best.map(x => `${rows[x].n} ${showV(l, rows[x].v)}`).join(', ') }) } }
+  const tap = (k: number) => { if (full) return; const s = seq.includes(k) ? seq.filter(x => x !== k) : [...seq, k]; setSeq(s); if (s.length === rows.length) { const r = s.filter((x, j) => best[j] === x).length; setPts(p => p + r); if (r >= 3) cheer(null, { sign: false, paper: r / 5 }); else groan(); if (r < 5) miss.current.push({ q: l.ask, a: best.map(x => `${rows[x].n} ${showV(l, rows[x].v)}`).join(', ') }) } }
   return <section className="quiz"><div className="meter"><b>Round {i + 1} of 4</b><span>{pts} points</span></div><h2 className="q"><small>Tap from most to fewest</small>{l.ask}</h2>
     <ol className="order">{(full ? best : rows.map((_, k) => k)).map((k, j) => { const at = seq.indexOf(k); return <li key={rows[k].n}><button className={'tape' + (full ? at === j ? ' right' : ' wrong' : at >= 0 ? ' held' : '')} onClick={() => tap(k)} disabled={full}><kbd>{at >= 0 ? at + 1 : ''}</kbd><span>{rows[k].n}</span>{full && <b>{showV(l, rows[k].v)}</b>}</button></li> })}</ol>
     <div className="why" aria-live="polite">{full && <><p><b>{right === 5 ? 'All five.' : `${right} in the right place.`}</b> Shown in the correct order, with where you put them.</p><button autoFocus className="go" onClick={() => { if (i === 3) end({ score: pts, of: 20, what: 'in the right place', missed: miss.current }); else { setI(i + 1); setSeq([]) } }}>{i === 3 ? 'See your result' : 'Next five'}</button></>}</div></section>
@@ -122,16 +125,16 @@ function Order({ t, sd, end }: P) {
 
 function Who({ t, live, end }: P) {
   const five = useMemo(() => clues(t!).filter((c, i, a) => a.findIndex(z => z.n === c.n) === i).slice(0, 5), []), names = useMemo(() => [...new Set(t!.boards.filter(b => !b.what).flatMap(b => b.rows.map(x => x.n)).concat((t!.squad ?? []).map(p => p.n)))], []), [i, setI] = useState(0), [open, setOpen] = useState(1), [wrong, setWrong] = useState<string[]>([]), [got, setGot] = useState<number | null>(null), [pts, setPts] = useState(0), miss = useRef<Miss[]>([]), c = five[i]
-  const worth = Math.max(10, 100 - (open - 1) * 15 - wrong.length * 10), settle = (ok: boolean) => { const p = ok ? worth : 0; setGot(p); setPts(x => x + p); if (!ok) miss.current.push({ q: c.clues[0], a: c.n }); live.current?.show({ name: surname(c.n), number: p || undefined }) }
+  const worth = Math.max(10, 100 - (open - 1) * 15 - wrong.length * 10), settle = (ok: boolean) => { const p = ok ? worth : 0; if (ok) cheer(); else groan(); setGot(p); setPts(x => x + p); if (!ok) miss.current.push({ q: c.clues[0], a: c.n }); live.current?.show({ name: surname(c.n), number: p || undefined }) }
   const guess = (n: string) => { if (n === c.n) settle(true); else { setWrong(w => [...w, n]); if (open < c.clues.length) setOpen(open + 1); else settle(false) } }
   return <section className="quiz"><Booked show={got == null ? wrong.length : 0} /><div className="meter"><b>Player {i + 1} of 5</b><span>{got == null ? `Worth ${worth} points now` : `${pts} points`}</span></div><h2 className="q">Who am I?</h2>
     <ul className="clues">{c.clues.slice(0, got == null ? open : undefined).map(x => <li key={x}>{x}</li>)}</ul>
-    {got == null ? <><Guess names={names} used={wrong} onPick={guess} label="Type a player" /><p className="row">{open < c.clues.length ? <button className="plain" onClick={() => setOpen(open + 1)}>Another clue</button> : null}<button className="plain" onClick={() => settle(false)}>Tell me</button>{wrong.length > 0 && <span>Not {wrong.join(', not ')}.</span>}</p></> : <div className="why"><p><b>{got ? `Yes, ${c.n}.` : `It was ${c.n}.`}</b> {got ? `${got} points.` : ''}</p><button autoFocus className="go" onClick={() => { if (i === 4) end({ score: pts, of: 500, what: 'points', missed: miss.current }); else { setI(i + 1); setOpen(1); setWrong([]); setGot(null); live.current?.front() } }}>{i === 4 ? 'See your result' : 'Next player'}</button></div>}</section>
+    {got == null ? <><Guess names={names} used={wrong} onPick={guess} label="Type a player" hit={x => { const w = spelled(x, c.n, names); return w && { n: c.n, when: w } }} /><p className="row">{open < c.clues.length ? <button className="plain" onClick={() => setOpen(open + 1)}>Another clue</button> : null}<button className="plain" onClick={() => settle(false)}>Tell me</button>{wrong.length > 0 && <span>Not {wrong.join(', not ')}.</span>}</p></> : <div className="why"><p><b>{got ? `Yes, ${c.n}.` : `It was ${c.n}.`}</b> {got ? `${got} points.` : ''}</p><button autoFocus className="go" onClick={() => { if (i === 4) end({ score: pts, of: 500, what: 'points', missed: miss.current }); else { setI(i + 1); setOpen(1); setWrong([]); setGot(null); live.current?.front() } }}>{i === 4 ? 'See your result' : 'Next player'}</button></div>}</section>
 }
 
 function Closest({ t, sd, live, end }: P) {
   const five = useMemo(() => estimates(ladders(t, sd?.lists), t).slice(0, 5), []), [i, setI] = useState(0), e = five[i], [v, setV] = useState(() => Math.round((e.min + e.max) / 2)), [got, setGot] = useState<number | null>(null), [pts, setPts] = useState(0), miss = useRef<Miss[]>([]), show = (n: number) => e.k === 'year' ? String(n) : fmt(n, e.k), step = e.max > 20000 ? 100 : e.max > 6000 ? 25 : e.max > 1200 ? 5 : e.max < 60 && !Number.isInteger(e.v) ? .1 : 1
-  const lock = () => { const s = estScore(e, v); setGot(s); setPts(p => p + s); if (s < 60) miss.current.push({ q: e.q, a: `${show(e.v)} ${e.unit}` }); live.current?.show({ number: e.k === 'year' ? String(e.v).slice(2) : e.v < 1000 ? Math.round(e.v) : undefined }) }
+  const lock = () => { const s = estScore(e, v); if (s >= 70) cheer(null, { sign: false, paper: s / 80 }); else groan(); setGot(s); setPts(p => p + s); if (s < 60) miss.current.push({ q: e.q, a: `${show(e.v)} ${e.unit}` }); live.current?.show({ number: e.k === 'year' ? String(e.v).slice(2) : e.v < 1000 ? Math.round(e.v) : undefined }) }
   const pc = (n: number) => `${(n - e.min) / (e.max - e.min) * 100}%`
   return <section className="quiz"><div className="meter"><b>{i + 1} of {five.length}</b><span>{pts} points</span></div><h2 className="q">{e.q}</h2>
     <output className="big">{show(v)} <small>{e.unit}</small></output>
@@ -144,16 +147,16 @@ const clubKit = (ix: Index, sp: Sport, n: string) => { const t = ix.teams.find(x
 function Path({ sd, sp, ix, end }: P) {
   const pool = useMemo(() => sd!.careers.filter(c => new Set(c.path.map(p => p[0])).size >= 3 && c.path.length <= 9).slice(0, 330), []), five = useMemo(() => shuffle(pool).slice(0, 5), []), names = useMemo(() => sd!.careers.map(c => c.n), []), [i, setI] = useState(0), [hint, setHint] = useState(0), [wrong, setWrong] = useState<string[]>([]), [got, setGot] = useState<number | null>(null), [pts, setPts] = useState(0), miss = useRef<Miss[]>([]), c = five[i]
   const hints = [c.p && `Position: ${c.p.toLowerCase()}`, c.c && `From ${nation(c.c)}`, c.b && `Born in ${c.b}`, `Initials ${c.n.split(' ').map(w => w[0]).join('. ')}.`].filter(Boolean) as string[], worth = Math.max(10, 100 - hint * 20 - wrong.length * 15)
-  const settle = (ok: boolean) => { const p = ok ? worth : 0; setGot(p); setPts(x => x + p); if (!ok) miss.current.push({ q: c.path.map(p => p[0]).join(', '), a: c.n }) }
+  const settle = (ok: boolean) => { const p = ok ? worth : 0; if (ok) cheer(); else groan(); setGot(p); setPts(x => x + p); if (!ok) miss.current.push({ q: c.path.map(p => p[0]).join(', '), a: c.n }) }
   return <section className="wide"><Booked show={got == null ? wrong.length : 0} /><div className="meter"><b>Player {i + 1} of 5</b><span>{got == null ? `Worth ${worth} points now` : `${pts} points`}</span></div><h2 className="q">{got == null ? 'Who wore these shirts, in this order?' : got ? `Yes, ${c.n}.` : `It was ${c.n}.`}</h2>
     <ol className="path" key={i}>{c.path.map((p, k) => <li key={k} style={{ animationDelay: k * 90 + 'ms' }}><Shirt kit={clubKit(ix, sp, p[0])} w={c.path.length > 6 ? 138 : c.path.length > 4 ? 184 : 220} hang back={got != null} print={got != null ? { name: surname(c.n) } : undefined} shadow={.22} /><b>{p[0]}</b><small>{p[1]}{p[2] && p[2] !== p[1] ? ` to ${p[2]}` : p[2] ? '' : ' to now'}</small>{got != null && p[3] ? <small>{plural(p[3], 'game')}{p[4] ? `, ${plural(p[4], 'goal')}` : ''}</small> : null}</li>)}</ol>
-    {got == null ? <div className="under"><Guess names={names} used={wrong} onPick={n => { if (n === c.n) settle(true); else if (wrong.length >= 3) settle(false); else setWrong(w => [...w, n]) }} label="Type a player" /><p className="row">{hints.slice(0, hint).map(h => <span key={h}>{h}</span>)}{hint < hints.length && <button className="plain" onClick={() => setHint(hint + 1)}>Give me a hint</button>}<button className="plain" onClick={() => settle(false)}>Tell me</button>{wrong.length > 0 && <span>Not {wrong.join(', not ')}.</span>}</p></div> : <div className="why"><button autoFocus className="go" onClick={() => { if (i === 4) end({ score: pts, of: 500, what: 'points', missed: miss.current }); else { setI(i + 1); setHint(0); setWrong([]); setGot(null) } }}>{i === 4 ? 'See your result' : 'Next player'}</button></div>}</section>
+    {got == null ? <div className="under"><Guess names={names} used={wrong} onPick={n => { if (n === c.n) settle(true); else if (wrong.length >= 3) settle(false); else setWrong(w => [...w, n]) }} label="Type a player" hit={x => { const w = spelled(x, c.n, names); return w && { n: c.n, when: w } }} /><p className="row">{hints.slice(0, hint).map(h => <span key={h}>{h}</span>)}{hint < hints.length && <button className="plain" onClick={() => setHint(hint + 1)}>Give me a hint</button>}<button className="plain" onClick={() => settle(false)}>Tell me</button>{wrong.length > 0 && <span>Not {wrong.join(', not ')}.</span>}</p></div> : <div className="why"><button autoFocus className="go" onClick={() => { if (i === 4) end({ score: pts, of: 500, what: 'points', missed: miss.current }); else { setI(i + 1); setHint(0); setWrong([]); setGot(null) } }}>{i === 4 ? 'See your result' : 'Next player'}</button></div>}</section>
 }
 
 function Mystery({ sd, sp, end }: P) {
   const pool = useMemo(() => sd!.careers.filter(c => c.p && c.b), []), names = useMemo(() => pool.map(c => c.n), [pool]), c = useMemo(() => pick(pool.slice(0, 160)), []), [tries, setTries] = useState<Career[]>([]), won = tries.at(-1) === c, over = won || tries.length >= 8, clubs = (x: Career) => [...new Set(x.path.map(p => p[0]))], landed = pool.some(x => x.c)
   return <section className="wide"><div className="fillbar"><h2 className="q">{over ? won ? `${c.n}, in ${plural(tries.length, 'guess').replace('guesss', 'guesses')}.` : `It was ${c.n}.` : `Name the mystery player. ${8 - tries.length} ${tries.length === 7 ? 'guess' : 'guesses'} left.`}</h2></div>
-    {over ? <div className="why"><p>{clubs(c).join(', ')}.</p><button autoFocus className="go" onClick={() => end({ score: won ? 9 - tries.length : 0, of: 8, what: 'points, one off for every guess', missed: won ? [] : [{ q: clubs(c).join(', '), a: c.n }] })}>See your result</button></div> : <Guess names={names} used={tries.map(t => t.n)} onPick={n => setTries(t => [...t, pool.find(x => x.n === n)!])} label="Guess any player to start" />}
+    {over ? <div className="why"><p>{clubs(c).join(', ')}.</p><button autoFocus className="go" onClick={() => end({ score: won ? 9 - tries.length : 0, of: 8, what: 'points, one off for every guess', missed: won ? [] : [{ q: clubs(c).join(', '), a: c.n }] })}>See your result</button></div> : <Guess names={names} used={tries.map(t => t.n)} onPick={n => { if (n === c.n) cheer(); else if (tries.length === 7) groan(); setTries(t => [...t, pool.find(x => x.n === n)!]) }} label="Guess any player to start" hit={x => { const w = spelled(x, c.n, names); return w && { n: c.n, when: w } }} />}
     {tries.length > 0 && <div className="tablewrap"><table className="mys"><thead><tr><th>Guess</th><th>Position</th>{landed && <th>From</th>}<th>Born</th><th>Teams in common</th><th>Number of teams</th></tr></thead><tbody>{tries.slice().reverse().map(x => { const both = clubs(x).filter(k => clubs(c).includes(k)), n = clubs(x).length, m = clubs(c).length; return <tr key={x.n}><th>{x.n}</th><td className={x.p === c.p ? 'ok' : ''}>{x.p}</td>{landed && <td className={x.c === c.c ? 'ok' : ''}>{x.c}</td>}<td className={x.b === c.b ? 'ok' : Math.abs(x.b! - c.b!) <= 3 ? 'near' : ''}>{x.b}{x.b !== c.b && <small>{x.b! < c.b! ? 'born later' : 'born earlier'}</small>}</td><td className={both.length ? 'ok' : ''}>{both.join(', ') || 'None'}</td><td className={n === m ? 'ok' : ''}>{n}{n !== m && <small>{n < m ? 'played for more' : 'played for fewer'}</small>}</td></tr> })}</tbody></table></div>}
     {!tries.length && <p className="lead">A well known {sportName(sp).toLowerCase()} player. Green means you matched them, yellow means within three years.</p>}</section>
 }
@@ -161,16 +164,18 @@ function Mystery({ sd, sp, end }: P) {
 const Head = ({ c, ix, sp }: { c: Grid['rows'][0]; ix: Index; sp: Sport }) => <div className="ghead">{c.club ? <Shirt kit={clubKit(ix, sp, c.club)} w={78} shadow={.2} /> : null}<b>{c.label}</b></div>
 function GridGame({ sd, sp, ix, end }: P) {
   const g = useMemo(() => makeGrid(sd!.careers) as Grid, []), names = useMemo(() => sd!.careers.map(c => c.n), []), [cell, setCell] = useState<number | null>(null), [got, setGot] = useState<Record<number, string>>({}), [left, setLeft] = useState(12), [bad, setBad] = useState(0), over = left <= 0 || Object.keys(got).length === 9
-  const guess = (n: string) => { const c = sd!.careers.find(x => x.n === n)!, k = cell!, ok = g.rows[Math.floor(k / 3)].test(c) && g.cols[k % 3].test(c) && !Object.values(got).includes(n); setLeft(left - 1); if (ok) { setGot({ ...got, [k]: n }); setCell(null) } else setBad(bad + 1) }
+  const guess = (n: string) => { const c = sd!.careers.find(x => x.n === n)!, k = cell!, ok = g.rows[Math.floor(k / 3)].test(c) && g.cols[k % 3].test(c) && !Object.values(got).includes(n); setLeft(left - 1); if (ok) cheer(); else groan(); if (ok) { setGot({ ...got, [k]: n }); setCell(null) } else setBad(bad + 1) }
+  const fits = useMemo(() => cell == null ? [] : sd!.careers.filter(c => g.rows[Math.floor(cell / 3)].test(c) && g.cols[cell % 3].test(c)).map(c => c.n), [cell])
+  const hit = (x: string) => { if (norm(x).length < 4) return null; for (const n of fits) if (!Object.values(got).includes(n)) { const w = spelled(x, n, names); if (w) return { n, when: w } } return null }
   const eg = (k: number) => sd!.careers.find(c => g.rows[Math.floor(k / 3)].test(c) && g.cols[k % 3].test(c) && !Object.values(got).includes(c.n))?.n ?? ''
   return <section className="wide"><Booked show={bad} /><div className="fillbar"><h2 className="q">{over ? `${Object.keys(got).length} of 9 filled.` : 'Fill each square with someone who fits both.'}</h2><div className="fillin"><b className="count">{over ? '' : `${plural(left, 'guess').replace('guesss', 'guesses')} left`}</b>{over ? <button className="go" autoFocus onClick={() => end({ score: Object.keys(got).length, of: 9, what: 'squares filled', missed: Array.from({ length: 9 }, (_, k) => k).filter(k => !got[k]).map(k => ({ q: `${g.rows[Math.floor(k / 3)].label} and ${g.cols[k % 3].label}`, a: eg(k) })) })}>See your result</button> : <button className="plain" onClick={() => setLeft(0)}>Give up</button>}</div></div>
     <div className="grid9"><span />{g.cols.map(c => <Head key={c.label} c={c} ix={ix} sp={sp} />)}{g.rows.map((r, i) => [<Head key={r.label} c={r} ix={ix} sp={sp} />, ...g.cols.map((c, j) => { const k = i * 3 + j; return <button key={k} className={'sq' + (got[k] ? ' ok' : over ? ' gone' : cell === k ? ' on' : '')} disabled={!!got[k] || over} onClick={() => setCell(k)} aria-label={`${r.label} and ${c.label}${got[k] ? ': ' + got[k] : ''}`}>{got[k] ?? (over ? <small>{eg(k)}</small> : cell === k ? 'Who?' : '')}</button> })])}</div>
-    {cell != null && !over && <div className="under"><p><b>{g.rows[Math.floor(cell / 3)].label}</b> and <b>{g.cols[cell % 3].label}</b></p><Guess key={cell} names={names} used={Object.values(got)} onPick={guess} label="Type a player" /></div>}</section>
+    {cell != null && !over && <div className="under"><p><b>{g.rows[Math.floor(cell / 3)].label}</b> and <b>{g.cols[cell % 3].label}</b></p><Guess key={cell} names={names} used={Object.values(got)} onPick={guess} label="Type a player" hit={hit} /></div>}</section>
 }
 
 function Groups({ sd, sp, ix, end }: P) {
   const g = useMemo(() => makeGroups(sd!.careers) as Group[], []), [tiles, setTiles] = useState(() => shuffle(g.flatMap(x => x.who))), [sel, setSel] = useState<string[]>([]), [done, setDone] = useState<Group[]>([]), [bad, setBad] = useState(0), [say, setSay] = useState(''), over = bad >= 4 || done.length === 4, rest = tiles.filter(n => !done.some(d => d.who.includes(n)))
-  const check = () => { const hit = g.find(x => sel.every(n => x.who.includes(n))); if (hit) { setDone([...done, hit]); setSel([]); setSay('') } else { const near = g.some(x => sel.filter(n => x.who.includes(n)).length === 3); setBad(bad + 1); setSay(near ? 'So close. Three of those belong together.' : 'Not a squad.') } }
+  const check = () => { const hit = g.find(x => sel.every(n => x.who.includes(n))); if (hit) cheer(); else groan(); if (hit) { setDone([...done, hit]); setSel([]); setSay('') } else { const near = g.some(x => sel.filter(n => x.who.includes(n)).length === 3); setBad(bad + 1); setSay(near ? 'So close. Three of those belong together.' : 'Not a squad.') } }
   return <section className="wide"><Booked show={bad} red={bad >= 4} /><div className="fillbar"><h2 className="q">Find four players who wore the same shirt.</h2><div className="fillin"><Cards n={bad} max={4} /></div></div>
     <div className="squads">{[...done, ...(over ? g.filter(x => !done.includes(x)) : [])].map(d => { const k = clubKit(ix, sp, d.club), th = themeFor(k); return <div key={d.club} className="squad" style={{ background: th.wall, color: th.ink }}><Shirt kit={k} w={74} /><span><b>{d.club}</b>{d.who.join(', ')}</span></div> })}</div>
     {!over && <><div className="names16">{rest.map(n => <button key={n} className={'tape' + (sel.includes(n) ? ' held' : '')} aria-pressed={sel.includes(n)} onClick={() => setSel(s => s.includes(n) ? s.filter(x => x !== n) : s.length < 4 ? [...s, n] : s)}>{n}</button>)}</div><p className="row"><button className="go" disabled={sel.length !== 4} onClick={check}>Check these four</button><button className="plain" onClick={() => setTiles(shuffle(tiles))}>Shuffle</button><button className="plain" onClick={() => setSel([])} disabled={!sel.length}>Clear</button><span aria-live="polite">{say}</span></p></>}
@@ -198,7 +203,7 @@ function MapGame({ sp, ix, end, t }: P) {
     }
     draw(); const ro = new ResizeObserver(draw); ro.observe(c); return () => ro.disconnect()
   }, [ready, g, aim, i])
-  const lock = (p: LL) => { const d = km(p, q.ll!), s = Math.max(0, Math.round(100 * (1 - d / far))); setG(p); setAim(null); setPts(n => n + s); if (s < 60) miss.current.push({ q: q.v ?? q.n, a: q.c }) }, dist = g ? Math.round(km(g, q.ll!)) : 0
+  const lock = (p: LL) => { const d = km(p, q.ll!), s = Math.max(0, Math.round(100 * (1 - d / far))); setG(p); setAim(null); setPts(n => n + s); if (s >= 70) cheer(null, { sign: false, paper: s / 80 }); else groan(); if (s < 60) miss.current.push({ q: q.v ?? q.n, a: q.c }) }, dist = g ? Math.round(km(g, q.ll!)) : 0
   return <section className="wide"><div className="fillbar"><h2 className="q">{g ? <>{q.v}, {q.c}. You were {dist.toLocaleString('en-US')} km away.</> : <>Where do <em>{the({ n: q.n, lg: q.lg })}</em> play?{title && <small className="sub">{title}. Tap the map.</small>}</>}</h2><div className="fillin"><b className="count">{i + 1} of 6, {pts} points</b>{g ? <button autoFocus className="go" onClick={() => { if (i === 5) end({ score: pts, of: 600, what: 'points', missed: miss.current }); else { setI(i + 1); setG(null) } }}>{i === 5 ? 'See your result' : 'Next ground'}</button> : aim ? <button className="go" onClick={() => lock(aim)}>It is here</button> : null}</div></div>
     <canvas ref={ref} className="map" role="application" aria-label="Map. Tap to place your guess." onPointerDown={e => { if (g) return; const r = e.currentTarget.getBoundingClientRect(); setAim(view().inv(e.clientX - r.left, e.clientY - r.top)) }} /></section>
 }
@@ -214,7 +219,7 @@ export function Play({ mode, scope, id }: { mode: ModeId; scope: 't' | 's'; id: 
   useEffect(() => { if (scope === 's') loadSport(id).then(setSd) }, [scope, id])
   const base = scope === 't' ? lite ? kitOf(lite.kit) : null : sportKit(sp), [kit, setKit] = useState<Kit | null>(null), [res, setRes] = useState<Result | null>(null), [round, setRound] = useState(0), live = useRef<LiveApi | null>(null), show = kit ?? base
   useWall(show); const name = scope === 't' ? lite?.n ?? '' : sportName(sp); useTitle(`${MODES[mode].n}, ${name}`)
-  useEffect(() => { setKit(null); setRes(null) }, [mode, id, round])
+  useEffect(() => { hush(); setKit(null); setRes(null) }, [mode, id, round])
   if (ix === 'error' || t === 'error' || over) return <main className="wide"><h2 className="q">That did not load.</h2><p className="lead">Check your connection, then try again.</p><button className="go" onClick={() => location.reload()}>Try again</button></main>
   const ready = ix && (scope === 't' ? t && lite : sd); void dead
   const end = (r: Result) => { const key = `${mode}:${scope}:${id}`; if (mode !== 'names') finish(key, r.of ? Math.round(r.score / r.of * 100) : r.score); setRes(r); setKit(null); scrollTo(0, 0) }
@@ -223,8 +228,10 @@ export function Play({ mode, scope, id }: { mode: ModeId; scope: 't' | 's'; id: 
   const side = ['quiz', 'sudden', 'who', 'number', 'order', 'shirt'].includes(mode)
   return <><div className="crumb"><Link to={home}>{name || 'Back'}</Link><span>{MODES[mode].n}</span></div>
     {!ready || !show ? <main className="wide"><p className="lead">Getting the kit out.</p></main> : res ? <Done res={res} kit={base!} mode={mode} again={() => { setRes(null); setRound(r => r + 1) }} home={home} name={name} /> :
-      <main key={mode + id + round} className={side ? 'play' : 'play full'}>{side && <div className="stage"><Live kit={show} api={live} /></div>}<div className="act"><Body mode={mode} p={p} /></div></main>}</>
+      <main key={mode + id + round} className={side ? 'play' : 'play full'}>{side && <div className="stage"><Live kit={show} api={live} /></div>}<div className="act"><Body mode={mode} p={p} /></div></main>}{ready && show && !res && <Strip kit={show} word={lite ? lite.kd === 'person' ? surname(lite.n) : nick(lite) : sportName(sp)} />}</>
 }
+/** The front rows, under every game. They hold up your name for a run of right answers. */
+function Strip({ kit, word }: { kit: Kit; word: string }) { const s = useShout(); return hasGL() ? <Crowd kit={kit} word={s.word ?? word} up={s.up} view={VIEWS.strip} className="strip" at={[.7, .5]} /> : null }
 function Body({ mode, p }: { mode: ModeId; p: P }) {
   const made = useMemo(() => {
     if (mode === 'shirt') return shirtQs(p.ix.teams.filter(x => x.sp === p.sp), 10)
@@ -235,15 +242,20 @@ function Body({ mode, p }: { mode: ModeId; p: P }) {
   const G = { names: Names, sheet: SheetGame, higher: Higher, order: Order, who: Who, number: Closest, path: Path, mystery: Mystery, grid: GridGame, groups: Groups, map: MapGame }[mode as 'names']; return <G {...p} />
 }
 
+/** Count up to a number, slowing down at the end. */
+export function useCount(to: number, ms = 900) { const [n, set] = useState(calm() ? to : 0); useEffect(() => { if (calm()) return set(to); let raf = 0; const t0 = performance.now(), f = (t: number) => { const k = Math.min(1, Math.max(0, t - t0) / ms); set(Math.round(to * (1 - (1 - k) ** 3))); if (k < 1) raf = requestAnimationFrame(f) }; raf = requestAnimationFrame(f); return () => cancelAnimationFrame(raf) }, [to]); return n }
+
+const focus = (e: HTMLElement | null) => e?.focus({ preventScroll: true })
 export function Done({ res, kit, mode, again, home, name, share }: { res: Result; kit: Kit; mode?: ModeId; again?: () => void; home: string; name: string; share?: string }) {
   const s = useSave(), pc = res.of ? res.score / res.of : Math.min(1, res.score / 15), [copied, setCopied] = useState(false), line = pc >= .9 ? 'You know ball.' : pc >= .65 ? 'Good. A few gaps left.' : pc >= .35 ? 'You have seen the highlights.' : 'Plenty left to learn.', live = useRef<LiveApi>(null)
   const text = share ?? `${name}, ${mode ? MODES[mode].n.toLowerCase() : ''}: ${res.score}${res.of ? ` of ${res.of}` : ''} on Knowball`
-  useEffect(() => { if (calm()) return; const a = setTimeout(() => live.current?.kick(pc >= .65 ? 2.6 : 1), 500); return () => clearTimeout(a) }, [])
+  const said = res.of ? `${res.score} of ${res.of}` : String(res.score), shown = useCount(res.score)
+  useEffect(() => { hush(); if (calm()) return; const a = setTimeout(() => { live.current?.kick(pc >= .65 ? 2.6 : 1); party(pc) }, 700); return () => clearTimeout(a) }, [])
   const send = async () => { const url = location.href.split('#')[0]; try { if (navigator.share && matchMedia('(hover: none)').matches) await navigator.share({ text: `${text}\n${url}` }); else { await navigator.clipboard.writeText(`${text}\n${url}`); setCopied(true) } } catch { /* they closed the share sheet */ } }
-  return <main className="play done"><div className="stage"><Live kit={kit} api={live} turned print={{ name: s.name || 'You', number: res.score }} /></div>
-    <div className="act"><h1 className="disp verdict">{line}</h1><p className="score"><b>{res.score}</b>{res.of ? ` of ${res.of}` : ''} {res.what}</p>
-      <p className="row">{again && <button className="go" autoFocus onClick={again}>Play again</button>}<Link to={home} className="tape btn">{again ? `More on ${name}` : 'Keep playing'}</Link><button className="plain" onClick={send}>{copied ? 'Copied' : 'Share'}</button></p>
-      {!!res.missed?.length && <section className="missed"><h2>Learn these</h2><dl>{res.missed.map((m, i) => <div key={i}><dt>{m.q}</dt><dd>{m.a}</dd></div>)}</dl></section>}</div></main>
+  return <main className="done">{hasGL() && <Crowd kit={kit} word={said} up={Math.max(.12, Math.min(1, pc + .04))} view={VIEWS.score} className="full" at={[.5, .1]} />}<div className="play"><div className="stage"><Live kit={kit} api={live} turned print={{ name: s.name || 'You', number: res.score }} /></div>
+    <div className="act"><h1 className="disp verdict">{line}</h1><p className="score"><b>{shown}</b>{res.of ? ` of ${res.of}` : ''} {res.what}</p>
+      <p className="row">{again && <button className="go" ref={focus} onClick={again}>Play again</button>}<Link to={home} className="tape btn">{again ? `More on ${name}` : 'Keep playing'}</Link><button className="plain" onClick={send}>{copied ? 'Copied' : 'Share'}</button></p>
+      {!!res.missed?.length && <section className="missed"><h2>Learn these</h2><dl>{res.missed.map((m, i) => <div key={i}><dt>{m.q}</dt><dd>{m.a}</dd></div>)}</dl></section>}</div></div></main>
 }
 
 /** Seven questions, the same for everyone, new each day. */
@@ -254,10 +266,10 @@ export function Daily() {
     if (!ix || ix === 'error') return; const r = seeded(hash('knowball ' + d)), sps = shuffle(['football', 'basketball', 'american-football', 'baseball', 'hockey', 'cricket', 'golf', 'olympics', 'cycling', 'rugby', 'combat', 'tennis'] as Sport[], r), use = ['football', ...sps.filter(x => x !== 'football')].slice(0, 5) as Sport[]
     Promise.all(use.map(loadSport)).then(ds => { const qs = ds.map((x, i) => ({ q: pick(listBank(use[i], x.lists, r).filter(q => q.q.length < 100), r), kit: sportKit(use[i]) })), sh = shirtQs(ix.teams, 6, r).slice(0, 2); setSet([sh[0], ...qs.slice(0, 3), sh[1], ...qs.slice(3)].filter(x => x?.q)) })
   }, [ix, d])
-  const show = kit ?? (set ? set[0].kit : sportKit('football')); useWall(show)
+  const show = kit ?? (set ? set[0].kit : sportKit('football')); useWall(show); useEffect(hush, [])
   const marks = res?.marks ?? had, day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }), share = marks ? `Knowball, ${day}: ${marks.filter(Boolean).length} of ${marks.length}\n${marks.map(m => m ? '🟩' : '🟥').join('')}` : ''
   if (marks) return <Done res={res ?? { score: marks.filter(Boolean).length, of: marks.length, what: 'right today. New questions at midnight.' }} kit={show} home="/" name="Daily" share={share} />
-  return <><div className="crumb"><Link to="/">Home</Link><span>Daily, {day}</span></div>{!set ? <main className="wide"><p className="lead">Setting today's questions.</p></main> : <main className="play"><div className="stage"><Live kit={show} api={live} /></div><div className="act"><Quiz qs={set.map(x => x.q)} kits={set.map(x => x.kit)} live={live} paint={setKit} end={r => { finishDaily(d, r.marks!); setRes({ ...r, what: 'right today. New questions at midnight.' }) }} /></div></main>}</>
+  return <><div className="crumb"><Link to="/">Home</Link><span>Daily, {day}</span></div>{!set ? <main className="wide"><p className="lead">Setting today's questions.</p></main> : <main className="play"><div className="stage"><Live kit={show} api={live} /></div><div className="act"><Quiz qs={set.map(x => x.q)} kits={set.map(x => x.kit)} live={live} paint={setKit} end={r => { finishDaily(d, r.marks!); setRes({ ...r, what: 'right today. New questions at midnight.' }) }} /></div></main>}{set && <Strip kit={show} word="Knowball" />}</>
 }
 export function Review() {
   const first = useMemo(() => getSave().missed.slice(0, 12), []), ix = useLoad<Index>('index'), [kit, setKit] = useState<Kit | null>(null), [res, setRes] = useState<Result | null>(null), live = useRef<LiveApi | null>(null), kits = first.map(q => q.sp ? sportKit(q.sp) : ix && ix !== 'error' && q.tid ? kitOf(ix.teams.find(t => t.id === q.tid)?.kit ?? SPORTS[0].kit) : sportKit('football')), show = kit ?? kits[0] ?? sportKit('football'); useWall(show); useTitle('Your mistakes')
@@ -265,6 +277,6 @@ export function Review() {
   if (!ix) return <main className="wide"><p className="lead">Getting the kit out.</p></main>
   if (res) return <Done res={res} kit={show} home="/you" name="your mistakes" />
   if (!first.length) return <main className="wide"><h2 className="q">No mistakes to fix.</h2><p className="lead">When you get a question wrong it waits here until you get it right.</p><button className="go" onClick={() => go('/')}>Find a team</button></main>
-  return <><div className="crumb"><Link to="/you">You</Link><span>Fix your mistakes</span></div><main className="play"><div className="stage"><Live kit={show} api={live} /></div><div className="act"><Quiz qs={first} kits={kits} live={live} paint={setKit} end={end} /></div></main></>
+  return <><div className="crumb"><Link to="/you">You</Link><span>Fix your mistakes</span></div><main className="play"><div className="stage"><Live kit={show} api={live} /></div><div className="act"><Quiz qs={first} kits={kits} live={live} paint={setKit} end={end} /></div></main><Strip kit={show} word="Knowball" /></>
 }
 export type { ReactNode }
