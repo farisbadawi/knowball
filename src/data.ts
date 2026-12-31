@@ -27,20 +27,21 @@ export type SportData = { lists: List[]; careers: Career[] }
 export type Index = { built: string; teams: Lite[]; packs: Record<string, [string, string, string, number][]> }
 export type Sport = 'football' | 'basketball' | 'american-football' | 'baseball' | 'hockey' | 'f1' | 'tennis' | 'cricket' | 'rugby' | 'golf' | 'combat' | 'olympics' | 'cycling'
 
+/** In alphabetical order, so that no sport comes first by choice. */
 export const SPORTS: { id: Sport; n: string; kit: string[] }[] = [
-  { id: 'football', n: 'Football', kit: ['tee', 'hoops', '#16794a', '#16794a', '#ffffff', '#f5f3ea', '#111111'] },
-  { id: 'basketball', n: 'Basketball', kit: ['singlet', 'side', '#e0661f', '#e0661f', '#1d1a18', '#1d1a18', '#ffffff'] },
   { id: 'american-football', n: 'American football', kit: ['gridiron', 'bands', '#7a2233', '#7a2233', '#f0b429', '#f0b429', '#ffffff'] },
   { id: 'baseball', n: 'Baseball', kit: ['button', 'pins', '#f7f5ee', '#f7f5ee', '#1b4b8f', '#1b4b8f', '#1b4b8f'] },
-  { id: 'hockey', n: 'Ice hockey', kit: ['sweater', 'bands', '#0f6b84', '#0f6b84', '#ffffff', '#f4a11f', '#ffffff'] },
-  { id: 'f1', n: 'Formula 1', kit: ['suit', 'suit', '#d1181f', '#d1181f', '#ffffff', '#f3d21b', '#ffffff'] },
-  { id: 'tennis', n: 'Tennis', kit: ['polo', 'polo', '#fafaf6', '#fafaf6', '#3d7a34', '#4b2a78', '#3d7a34'] },
-  { id: 'cricket', n: 'Cricket', kit: ['polo', 'polo', '#f6f1e2', '#f6f1e2', '#7b1e2b', '#2d5a3c', '#7b1e2b'] },
-  { id: 'rugby', n: 'Rugby', kit: ['rugby', 'hoops', '#274b9a', '#274b9a', '#ffffff', '#c93a3a', '#ffffff'] },
-  { id: 'golf', n: 'Golf', kit: ['polo', 'polo', '#17683f', '#17683f', '#f2cf4a', '#f2cf4a', '#ffffff'] },
+  { id: 'basketball', n: 'Basketball', kit: ['singlet', 'side', '#e0661f', '#e0661f', '#1d1a18', '#1d1a18', '#ffffff'] },
   { id: 'combat', n: 'Boxing and UFC', kit: ['tank', 'plain', '#b5202a', '#b5202a', '#111111', '#111111', '#ffffff'] },
-  { id: 'olympics', n: 'Olympics', kit: ['singlet', 'sash', '#f4f2ea', '#f4f2ea', '#c8962e', '#c8962e', '#7a5716'] },
+  { id: 'cricket', n: 'Cricket', kit: ['polo', 'polo', '#f6f1e2', '#f6f1e2', '#7b1e2b', '#2d5a3c', '#7b1e2b'] },
   { id: 'cycling', n: 'Cycling', kit: ['tee', 'plain', '#f6cf1c', '#f6cf1c', '#1b1b1b', '#1b1b1b', '#1b1b1b'] },
+  { id: 'football', n: 'Football', kit: ['tee', 'hoops', '#16794a', '#16794a', '#ffffff', '#f5f3ea', '#111111'] },
+  { id: 'f1', n: 'Formula 1', kit: ['suit', 'suit', '#d1181f', '#d1181f', '#ffffff', '#f3d21b', '#ffffff'] },
+  { id: 'golf', n: 'Golf', kit: ['polo', 'polo', '#17683f', '#17683f', '#f2cf4a', '#f2cf4a', '#ffffff'] },
+  { id: 'hockey', n: 'Ice hockey', kit: ['sweater', 'bands', '#0f6b84', '#0f6b84', '#ffffff', '#f4a11f', '#ffffff'] },
+  { id: 'olympics', n: 'Olympics', kit: ['singlet', 'sash', '#f4f2ea', '#f4f2ea', '#c8962e', '#c8962e', '#7a5716'] },
+  { id: 'rugby', n: 'Rugby', kit: ['rugby', 'hoops', '#274b9a', '#274b9a', '#ffffff', '#c93a3a', '#ffffff'] },
+  { id: 'tennis', n: 'Tennis', kit: ['polo', 'polo', '#fafaf6', '#fafaf6', '#3d7a34', '#4b2a78', '#3d7a34'] },
 ]
 export const sportName = (s: string) => SPORTS.find(x => x.id === s)?.n ?? s
 export const sportKit = (s: string) => kitOf(SPORTS.find(x => x.id === s)!.kit)

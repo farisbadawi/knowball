@@ -4,6 +4,7 @@ import { kitOf, loadIndex, loadPlayers, SPORTS, sportKit, sportName, themeFor, u
 import type { Kit } from './kit'
 import { norm } from './quiz'
 import { Shirt } from './shirt'
+import { getSave } from './store'
 
 export const go = (h: string) => { location.hash = h }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -55,7 +56,7 @@ const Glass = () => <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden>
 const ALSO: Record<string, string> = { 'manchester-united': 'utd', 'manchester-city': 'mcfc', 'tottenham-hotspur': 'spurs', tottenham: 'spurs', arsenal: 'gunners', juventus: 'juve', 'bayern-munich': 'fcb', 'borussia-dortmund': 'bvb', 'inter-milan': 'internazionale', wolves: 'wolverhampton', 'new-england-patriots': 'pats', 'san-francisco-49ers': 'niners', 'montreal-canadiens': 'habs', 'oakland-athletics': 'as', athletics: 'oakland', 'nt-united-states': 'usa usmnt', 'nt-netherlands': 'holland', 'nt-turkiye': 'turkey', 'nt-south-korea': 'korea', 'ru-new-zealand': 'all blacks', 'ru-south-africa': 'springboks', 'ru-australia': 'wallabies' }
 /** Every team, two taps away: pick a sport, then a shirt. */
 export function Browse({ ix, open, only }: { ix: Index; open: (to: string) => void; only?: (t: Lite) => boolean }) {
-  const [sp, setSp] = useState(() => { const [, a, b, c, d] = location.hash.slice(1).split(/[/?]/), id = a === 't' ? b : a === 'play' && c === 't' ? d : '', s = a === 's' ? b : a === 'play' && c === 's' ? d : ix.teams.find(t => t.id === id)?.sp; return s && SPORTS.some(x => x.id === s) ? s : 'football' })
+  const [sp, setSp] = useState(() => { const [, a, b, c, d] = location.hash.slice(1).split(/[/?]/), id = a === 't' ? b : a === 'play' && c === 't' ? d : '', s = a === 's' ? b : a === 'play' && c === 's' ? d : ix.teams.find(t => t.id === id)?.sp; const last = ix.teams.find(t => t.id === getSave().last)?.sp; return [s, last].find(x => x && SPORTS.some(z => z.id === x)) ?? SPORTS[0].id })
   const groups = useMemo(() => { const m = new Map<string, Lite[]>(); for (const t of ix.teams.filter(t => t.sp === sp && (!only || only(t)))) { const k = league(t); m.set(k, [...m.get(k) ?? [], t]) } return [...m] }, [ix, sp]), sports = SPORTS.filter(s => !only || ix.teams.some(t => t.sp === s.id && only(t)))
   return <div className="browse"><div className="sps" role="tablist" aria-label="Sports">{sports.map(s => <button key={s.id} role="tab" aria-selected={s.id === sp} onClick={() => setSp(s.id)}><Shirt kit={sportKit(s.id)} w={38} /><span>{s.n}</span></button>)}</div>
     <div className="lgs" key={sp}>{!only && <p><button className="inline" onClick={() => open(`/s/${sp}`)}>Everything in {sportName(sp).toLowerCase().replace('formula', 'Formula').replace('ufc', 'UFC')}</button></p>}{groups.map(([g, l]) => <section key={g}><h3>{g}</h3><ul>{l.map(t => <li key={t.id}><button onClick={() => open('/t/' + t.id)}><Shirt kit={kitOf(t.kit)} w={40} /><span>{t.n}</span></button></li>)}</ul></section>)}</div></div>

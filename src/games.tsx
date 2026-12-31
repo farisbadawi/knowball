@@ -296,16 +296,16 @@ export function Daily() {
   const ix = useLoad<Index>('index'), d = today(), s = useSave(), [set, setSet] = useState<{ q: Q; kit: Kit }[] | null>(null), [kit, setKit] = useState<Kit | null>(null), [res, setRes] = useState<Result | null>(null), live = useRef<LiveApi | null>(null), had = s.daily[d]
   useTitle('Daily')
   useEffect(() => {
-    if (!ix || ix === 'error') return; const r = seeded(hash('knowball ' + d)), sps = shuffle(['football', 'basketball', 'american-football', 'baseball', 'hockey', 'cricket', 'golf', 'olympics', 'cycling', 'rugby', 'combat', 'tennis'] as Sport[], r), use = ['football', ...sps.filter(x => x !== 'football')].slice(0, 5) as Sport[]
-    Promise.all(use.map(loadSport)).then(ds => { const qs = ds.map((x, i) => ({ q: pick(listBank(use[i], x.lists, r).filter(q => q.q.length < 100), r), kit: sportKit(use[i]) })), sh = shirtQs(ix.teams, 6, r).slice(0, 2); setSet([sh[0], ...qs.slice(0, 3), sh[1], ...qs.slice(3)].filter(x => x?.q)) })
+    if (!ix || ix === 'error') return; const r = seeded(hash('knowball ' + d)), sps = shuffle(['football', 'basketball', 'american-football', 'baseball', 'hockey', 'cricket', 'golf', 'olympics', 'cycling', 'rugby', 'combat', 'tennis'] as Sport[], r), use = sps.slice(0, 5)
+    Promise.all(use.map(loadSport)).then(ds => { const qs = ds.map((x, i) => ({ q: pick(listBank(use[i], x.lists, r).filter(q => q.q.length < 100), r), kit: sportKit(use[i]) })), sh = shuffle([...new Set(ix.teams.filter(t => t.kd !== 'person').map(t => t.sp))], r).flatMap(sp => shirtQs(ix.teams.filter(t => t.sp === sp), 1, r)).slice(0, 2); setSet([sh[0], ...qs.slice(0, 3), sh[1], ...qs.slice(3)].filter(x => x?.q)) })
   }, [ix, d])
-  const show = kit ?? (set ? set[0].kit : sportKit('football')); useWall(show); useEffect(hush, [])
+  const show = kit ?? (set ? set[0].kit : sportKit(SPORTS[0].id)); useWall(show); useEffect(hush, [])
   const marks = res?.marks ?? had, day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }), share = marks ? `Knowball, ${day}: ${marks.filter(Boolean).length} of ${marks.length}\n${marks.map(m => m ? '🟩' : '🟥').join('')}` : ''
   if (marks) return <Done res={res ?? { score: marks.filter(Boolean).length, of: marks.length, what: 'right today. New questions at midnight.' }} kit={show} home="/" name="Daily" share={share} />
   return <><Trail steps={[['Home', '/'], [`Daily, ${day}`]]} />{!set ? <main className="wide"><p className="lead">Setting today's questions.</p></main> : <main className="play"><div className="stage"><Live kit={show} api={live} /></div><div className="act"><Quiz qs={set.map(x => x.q)} kits={set.map(x => x.kit)} live={live} paint={setKit} end={r => { finishDaily(d, r.marks!); setRes({ ...r, what: 'right today. New questions at midnight.' }) }} /></div></main>}{set && <Strip kit={show} word="Knowball" />}</>
 }
 export function Review() {
-  const first = useMemo(() => getSave().missed.slice(0, 12), []), ix = useLoad<Index>('index'), [kit, setKit] = useState<Kit | null>(null), [res, setRes] = useState<Result | null>(null), live = useRef<LiveApi | null>(null), kits = first.map(q => q.sp ? sportKit(q.sp) : ix && ix !== 'error' && q.tid ? kitOf(ix.teams.find(t => t.id === q.tid)?.kit ?? SPORTS[0].kit) : sportKit('football')), show = kit ?? kits[0] ?? sportKit('football'); useWall(show); useTitle('Your mistakes')
+  const first = useMemo(() => getSave().missed.slice(0, 12), []), ix = useLoad<Index>('index'), [kit, setKit] = useState<Kit | null>(null), [res, setRes] = useState<Result | null>(null), live = useRef<LiveApi | null>(null), kits = first.map(q => q.sp ? sportKit(q.sp) : ix && ix !== 'error' && q.tid ? kitOf(ix.teams.find(t => t.id === q.tid)?.kit ?? SPORTS[0].kit) : sportKit(SPORTS[0].id)), show = kit ?? kits[0] ?? sportKit(SPORTS[0].id); useWall(show); useTitle('Your mistakes')
   const end = useCallback((r: Result) => setRes(r), [])
   if (!ix) return <main className="wide"><p className="lead">Getting the kit out.</p></main>
   if (res) return <Done res={res} kit={show} home="/you" name="your mistakes" />
