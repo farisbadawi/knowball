@@ -115,7 +115,7 @@ def careers(built):
             z = path[-1] if path else None
             if z and z[0] == x[0] and z[2] and x[1] <= z[2] + 1: z[2] = x[2]; z[3] = (z[3] or 0) + (x[3] or 0) or None; z[4] = (z[4] or 0) + (x[4] or 0) or None
             else: path.append(x)
-        if 2 <= len(path) <= 14: fc.append(dict(n=p['name'], p=tp.get((p['name'], (p.get('birthDate') or '')[:4])) or {'FW': 'Forward', 'MF': 'Midfielder', 'DF': 'Defender', 'GK': 'Goalkeeper'}.get((p.get('positions') or [''])[0]), c={'Kingdom of the Netherlands': 'Netherlands', 'Kingdom of Denmark': 'Denmark'}.get(p.get('country'), p.get('country')), b=int((p.get('birthDate') or '0')[:4]), q=round(p['notability'], 2), path=path))
+        if 2 <= len(path) <= 14: fc.append(dict(n={'Divock Origi kolman': 'Divock Origi'}.get(p['name'], p['name']), p=tp.get((p['name'], (p.get('birthDate') or '')[:4])) or {'FW': 'Forward', 'MF': 'Midfielder', 'DF': 'Defender', 'GK': 'Goalkeeper'}.get((p.get('positions') or [''])[0]), c={'Kingdom of the Netherlands': 'Netherlands', 'Kingdom of Denmark': 'Denmark'}.get(p.get('country'), p.get('country')), b=int((p.get('birthDate') or '0')[:4]), q=round(p['notability'], 2), path=path))
     out['football'] = sorted(fc, key=lambda x: -x['q'])[:900]
     out['basketball'] = nbaros.careers(620); reg = {r['id']: r for r in wiki.registry()}
     # NHL: the league's own totals for each player with each franchise. NFL: weekly records since 1999, with the draft filling in earlier starts.

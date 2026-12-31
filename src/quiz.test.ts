@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { accepts, bank, choose, events, km, listBank, match, nameLists, nearNumbers, nearYears, norm, seeded, sentences, sportLists, tell, spelled, ambiguous, nearly } from './quiz'
+import { accepts, bank, choose, events, km, listBank, match, nameLists, nearNumbers, nearYears, norm, seeded, sentences, sportLists, tell, spelled, ambiguous, nearly, notIt } from './quiz'
 import type { Index, SportData, Team } from './data'
 const J = <T,>(p: string) => JSON.parse(readFileSync('public/data/' + p, 'utf8')) as T
 const idx = J<Index>('index.json'), teams = readdirSync('public/data/t').map(f => J<Team>('t/' + f)), sports = readdirSync('public/data/s').map(f => [f.replace('.json', ''), J<SportData>('s/' + f)] as const)
@@ -85,4 +85,10 @@ describe('the story behind an answer', () => {
 it('races, tournaments and cars go by their short names, never by "prix" or "open" alone', () => {
   expect(accepts('Monaco Grand Prix')).toEqual(expect.arrayContaining(['monaco'])); expect(accepts('Monaco Grand Prix')).not.toContain('prix'); expect(accepts('Monaco Grand Prix')).not.toContain('grand prix')
   expect(accepts('2007 Canadian Grand Prix')).toContain('canadian 2007'); expect(accepts('US Open')).not.toContain('open'); expect(accepts('Mercedes F1 W05 Hybrid')).toContain('w05'); expect(accepts('Mercedes F1 W05 Hybrid')).not.toContain('hybrid'); expect(accepts('Ferrari SF90')).toContain('sf90')
+})
+it('every game that can show you a card also says in words what was wrong', () => {
+  for (const f of ['games', 'arcade', 'big', 'season', 'study']) { const src = readFileSync(`src/${f}.tsx`, 'utf8'), parts = src.split(/\n(?=(?:export )?(?:function|const) [A-Z])/); for (const p of parts) if (p.includes('<Booked')) expect(/<Slip|<Said/.test(p), `${f}: ${p.slice(0, 60)}`).toBe(true) }
+})
+it('says why a typed name did not count', () => {
+  const rows = [{ a: 'Hakeem Olajuwon' }, { a: 'Yao Ming' }]; expect(notIt(rows, 'Yao Ming')).toBe('You already have that one.'); expect(notIt(rows, 'Zzyzx')).toContain('is not on this list')
 })

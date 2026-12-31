@@ -41,6 +41,8 @@ export function accepts(answer: string): string[] {
   return [...out].filter(Boolean)
 }
 
+/** Why a typed name did not count: it is already up, or it is not one of the answers. */
+export const notIt = (rows: { a: string }[], typed: string, years?: boolean) => match(rows, typed, new Set(), years).length ? 'You already have that one.' : `"${typed.trim()}" is not on this list. Check the spelling.`
 export const uniq = <X,>(a: X[]) => [...new Set(a)]
 function options(right: string, wrong: string[], r: Rnd): { o: string[]; a: number } | null {
   const seen = new Set([norm(right)]), w = wrong.filter(x => x && !seen.has(norm(x)) && seen.add(norm(x))).slice(0, 3); if (w.length < 3) return null // one name spelled two ways counts once

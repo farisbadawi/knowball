@@ -5,13 +5,13 @@ import { kitOf, surname, the, useLoad } from './data'
 import { mmss, Quiz, Tale, useClock, type Miss, type P } from './games'
 import { EraCtx, useBook, useMates } from './era'
 import { chapters, deal, impostors, moments, pairSets, relive, share, Squads, stages, type Chapter, type Moment } from './learn'
-import { ambiguous, choose, match, nearly, norm, shuffle, type Q } from './quiz'
+import { ambiguous, choose, match, nearly, norm, notIt, shuffle, type Q } from './quiz'
 import { Flip, None, useYears, Wait } from './season'
 import { day, result, story, weight, where, type Game } from './seasons'
-import { Shirt } from './shirt'
+import { calm, Shirt } from './shirt'
 import { eraQs, inEra } from './stats'
 import { clockOn, fastest, finish, getSave, level, record, setClockOn, useSave } from './store'
-import { Booked, go, Link, plural } from './ui'
+import { Booked, go, Link, plural, Said, Slip } from './ui'
 
 const query = (k: string) => new URLSearchParams(location.hash.split('?')[1]).get(k)
 /** Play against the clock or take your time. The choice is kept for next time. */
@@ -19,11 +19,11 @@ export function ClockPick({ on, set }: { on: boolean; set: (on: boolean) => void
 
 /** One box that fills any blank it fits, as soon as the word is spelled. */
 export function Typer({ rows, got, land, label, off }: { rows: { a: string }[]; got: Set<number>; land: (m: number[]) => void; label: string; off?: boolean }) {
-  const [v, setV] = useState(''), [no, setNo] = useState(false), wait = useRef(0), ref = useRef<HTMLInputElement>(null)
+  const [v, setV] = useState(''), [no, setNo] = useState(false), [note, setNote] = useState(''), wait = useRef(0), ref = useRef<HTMLInputElement>(null)
   useEffect(() => { if (matchMedia('(hover: hover)').matches) ref.current?.focus({ preventScroll: true }); return () => clearTimeout(wait.current) }, [])
   const hit = (m: number[]) => { setV(''); land(m) }
-  const type = (x: string, force = false) => { clearTimeout(wait.current); const m = match(rows, x, got); if (m.length && (force || !ambiguous(rows, x, got))) return hit(m); setV(x); const near = m.length ? m : nearly(rows, x, got); if (near.length) { if (force) hit(near); else wait.current = window.setTimeout(() => hit(near), 750) } }
-  return <input ref={ref} value={v} disabled={off} onChange={e => type(e.target.value)} className={no ? 'nope' : ''} onAnimationEnd={() => setNo(false)} onKeyDown={e => { if (e.key !== 'Enter' || !v) return; const had = match(rows, v, got).length || nearly(rows, v, got).length; type(v, true); if (!had) { setNo(true); e.currentTarget.select() } }} placeholder={label} aria-label={label} autoComplete="off" autoCorrect="off" spellCheck={false} />
+  const type = (x: string, force = false) => { clearTimeout(wait.current); setNote(''); const m = match(rows, x, got); if (m.length && (force || !ambiguous(rows, x, got))) return hit(m); setV(x); const near = m.length ? m : nearly(rows, x, got); if (near.length) { if (force) hit(near); else wait.current = window.setTimeout(() => hit(near), 750) } }
+  return <><input ref={ref} value={v} disabled={off} onChange={e => type(e.target.value)} className={no ? 'nope' : ''} onAnimationEnd={() => setNo(false)} onKeyDown={e => { if (e.key !== 'Enter' || !v) return; const had = match(rows, v, got).length || nearly(rows, v, got).length; type(v, true); if (!had) { setNo(true); setNote(notIt(rows, v)); e.currentTarget.select() } }} placeholder={label} aria-label={label} autoComplete="off" autoCorrect="off" spellCheck={false} />{note && <small className="nomatch" role="status">{note}</small>}</>
 }
 
 /* ------------------------------------------------------------------ finish the story */
@@ -49,18 +49,21 @@ export function TimelineGame({ t, ix, end }: P) {
   if (!deck) return <Wait />; if (deck.length < 6) return <None id={t!.id} />; return <Line deck={deck} tid={t!.id} end={end} />
 }
 function Line({ deck, tid, end }: { deck: Moment[]; tid: string; end: P['end'] }) {
-  const [line, setLine] = useState<(Moment & { ok?: boolean })[]>([deck[0]]), [i, setI] = useState(1), [last, setLast] = useState<string | null>(null), n = useRef(0), miss = useRef<Miss[]>([]), m = deck[i], box = useRef<HTMLOListElement>(null)
+  const [line, setLine] = useState<(Moment & { ok?: boolean })[]>([deck[0]]), [i, setI] = useState(1), [ans, setAns] = useState<{ ok: boolean; you: string; gap: number } | null>(null), n = useRef(0), miss = useRef<Miss[]>([]), m = deck[i], box = useRef<HTMLOListElement>(null), last = i + 1 >= deck.length
+  const gap = (k: number) => k === 0 ? `before ${line[0].y}` : k === line.length ? `after ${line[k - 1].y}` : line[k - 1].y === line[k].y ? `in ${line[k].y}` : `between ${line[k - 1].y} and ${line[k].y}`
+  // The game stops on each card until you ask for the next one, so what it says is always about the card you can see.
   const put = (k: number) => {
-    if (!m) return; const ok = (k === 0 || line[k - 1].y <= m.y) && (k === line.length || line[k].y >= m.y), at = line.filter(x => x.y <= m.y).length
+    if (ans) return; const ok = (k === 0 || line[k - 1].y <= m.y) && (k === line.length || line[k].y >= m.y), at = line.filter(x => x.y <= m.y).length
     record({ id: `${tid}:tl:${norm(m.s).slice(0, 60)}` }, ok); if (ok) { n.current++; cheer(null, { sign: false, paper: .7 }) } else { groan(); miss.current.push({ q: m.s, a: String(m.y) }) }
-    setLine([...line.slice(0, at), { ...m, ok }, ...line.slice(at)]); setLast(m.s); setI(i + 1)
+    setAns({ ok, you: gap(k), gap: k <= at ? k : k + 1 }); setLine([...line.slice(0, at), { ...m, ok }, ...line.slice(at)])
   }
-  useEffect(() => { box.current?.querySelector('.new')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [last])
-  const fresh = line.find(x => x.s === last)
-  return <section className="timeline"><Booked show={fresh?.ok === false ? i : 0} /><div className="now"><p className="meter"><b>{m ? `${i} of ${deck.length - 1}` : 'All placed'}</b><span>{n.current} right</span></p>
-    <div className="card" key={i}>{m ? <><h2 className="q">{m.s}</h2><p>Where does it go?</p></> : <><h2 className="q">That is the whole line.</h2><button className="go" autoFocus onClick={() => end({ score: n.current, of: deck.length - 1, what: 'in the right place', missed: miss.current })}>See your result</button></>}</div>
-    <p className="said" aria-live="polite">{fresh && (fresh.ok ? <><b>Right.</b> It was {fresh.y}.</> : <><b>It was {fresh.y}.</b> It has been moved to its place.</>)}</p></div>
-    <ol ref={box} className="scarfline">{line.map((x, k) => <li key={x.s}>{m && <button className="here" onClick={() => put(k)}>{k === 0 ? `Before ${x.y}` : line[k - 1].y === x.y ? `Also ${x.y}` : `Between ${line[k - 1].y} and ${x.y}`}</button>}<div className={'band' + (x.ok === false ? ' off' : '') + (x.s === last ? ' new' : '')}><b className="disp">{x.y}</b><span>{x.full ?? x.s}</span></div></li>)}{m && <li><button className="here" onClick={() => put(line.length)}>After {line.at(-1)!.y}</button></li>}</ol></section>
+  const next = () => { if (last) return end({ score: n.current, of: deck.length - 1, what: 'in the right place', missed: miss.current }); setAns(null); setI(i + 1) }
+  useEffect(() => { if (ans) box.current?.querySelector('.new')?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }) }, [ans])
+  const Gap = (k: number) => !ans ? <button className="here" onClick={() => put(k)}>Put it {gap(k)}</button> : !ans.ok && ans.gap === k ? <p className="here put">You put it here</p> : <p className="here shut" aria-hidden />
+  return <section className="timeline"><Booked show={ans?.ok === false ? i : 0} /><div className="now"><p className="meter"><b>{i} of {deck.length - 1}</b><span>{n.current} right</span></p>
+    <div className="card" key={i}><h2 className="q">{m.s}</h2>{!ans && <p>The year is hidden. Pick the gap where you think this belongs.</p>}</div>
+    <div className="why" aria-live="polite">{ans && <><Slip ok={ans.ok} you={ans.you.replace(/^./, c => c.toUpperCase())} was={m.y}>{ans.ok ? `It was ${m.y}.` : ''}</Slip><button className="go" autoFocus onClick={next}>{last ? 'See your result' : 'Next card'}</button></>}</div></div>
+    <ol ref={box} className="scarfline">{line.map((x, k) => <li key={x.s}>{Gap(k)}<div className={'band' + (x.ok === false ? ' off' : '') + (ans && x.s === m.s ? ' new' : '')}><b className="disp">{x.y}</b><span>{x.full ?? x.s}{x.ok === false && <small>You missed this one</small>}</span></div></li>)}<li>{Gap(line.length)}</li></ol></section>
 }
 
 /* ------------------------------------------------------------------ pass it on */
@@ -75,7 +78,7 @@ function Pass({ q, way, tid, kit, at, total, done, last }: { q: Squads; way: num
   const used = useMemo(() => new Set(path), [path]), pts = gave ? 0 : Math.max(20, 100 - Math.max(0, path.length - way.length) * 20 - tips * 25)
   const land = (l: number[]) => {
     const ok = l.filter(j => j !== Z && q.shared(cur, j).length); const j = ok[0]
-    if (j == null) { groan(); return setSaid(l[0] === Z ? <>{N[cur]} and {N[Z]} are not on file in the same season. Find somebody in between.</> : <>{N[l[0]]} and {N[cur]} are not on file in the same season.</>) }
+    if (j == null) { groan(); return setSaid(<span className="slip" key={Date.now()}><b>Wrong. </b>{l[0] === Z ? <>{N[cur]} and {N[Z]} are not on file in the same season. Find somebody in between.</> : <>{N[l[0]]} and {N[cur]} are not on file in the same season. Try somebody else.</>}</span>) }
     const s = q.shared(cur, j), end = q.shared(j, Z); record({ id: `${tid}:m:${norm(N[j])}` }, true); cheer(null, { sign: !!end.length, paper: end.length ? 1.4 : .6 }); setPath([...path, j, ...(end.length ? [Z] : [])]); setSaid(<>{N[j]} and {N[cur]}, together in {Y(s[0])}{s.length > 1 ? ` and ${plural(s.length - 1, 'other season')}` : ''}.</>)
   }
   const tip = () => { const w = q.route(cur, Z); if (!w) return; setTips(tips + 1); const j = w[1], s = q.shared(cur, j); setSaid(<>Try somebody from {Y(s[0])} whose name starts with {surname(N[j])[0]}.</>) }
@@ -94,7 +97,7 @@ export function ImpostorGame({ t, ix, end }: P) {
   if (!m) return <Wait />; if (!r || rounds!.length < 4) return <None id={t!.id} />
   return <section className="impostor"><Booked show={ans != null && ans !== r.bad ? i + 1 : 0} /><p className="meter"><b>Season {i + 1} of {rounds!.length}</b><span>{n.current} right</span></p><h2 className="disp yrname">{r.n}</h2><p className="q">Four of them played for {the({ n: t!.name, lg: t!.league })} that season. Who did not?</p>
     <ul className="five" key={i}>{r.who.map((w, k) => <li key={w} style={{ animationDelay: k * 70 + 'ms' }}><button className={ans == null ? '' : k === r.bad ? 'out' : k === ans ? 'wrong' : 'dim'} disabled={ans != null} onClick={() => say(k)}><Shirt kit={kit} w={168} hang back print={{ name: surname(w), number: ans != null && k === r.bad ? '?' : undefined }} shadow={.25} /><b>{w}</b></button></li>)}</ul>
-    <div className="why" aria-live="polite">{ans != null && <><p><b>{ans === r.bad ? 'Caught.' : `It was ${r.who[r.bad].replace(/\.$/, '')}.`}</b> {r.why}</p><button className="go" autoFocus onClick={() => { if (i + 1 >= rounds!.length) end({ score: n.current, of: rounds!.length, what: 'impostors caught', missed: miss.current }); else { setI(i + 1); setAns(null) } }}>{i + 1 >= rounds!.length ? 'See your result' : 'Next season'}</button></>}</div></section>
+    <div className="why" aria-live="polite">{ans != null && <><Slip ok={ans === r.bad} head={ans === r.bad ? 'Caught.' : undefined} you={r.who[ans]} was={r.who[r.bad]}>{r.why}</Slip><button className="go" autoFocus onClick={() => { if (i + 1 >= rounds!.length) end({ score: n.current, of: rounds!.length, what: 'impostors caught', missed: miss.current }); else { setI(i + 1); setAns(null) } }}>{i + 1 >= rounds!.length ? 'See your result' : 'Next season'}</button></>}</div></section>
 }
 
 /* ------------------------------------------------------------------ relive a season */
@@ -109,7 +112,7 @@ export function ReliveGame({ t, ix, end }: P) {
     <ol className="formline" aria-hidden>{gs.map((x: Game, k) => <li key={k} className={k < i || k === i && ans ? result(x) : k === i ? 'now' : ''} />)}</ol><p className="when">{[plainWhere.replace(/^./, c => c.toUpperCase()), day(g[0])].filter(Boolean).join('. ')}</p>
     <div className={'flips' + (Math.max(+nums[0]!, +nums[1]!) > 99 ? ' wide3' : '')} key={i}><h2>{names[0]}</h2><Flip v={nums[0]!} up={!!ans} /><Flip v={nums[1]!} up={!!ans} /><h2>{names[1]}</h2></div>
     <p className="q ask">How did {the(lite)} get on?</p><div className={'tapes ' + (draws ? 'three' : 'two')}>{keys.map((k, j) => <button key={i + k} className={'tape' + (!ans ? '' : k === result(g) ? ' right' : k === ans ? ' wrong' : ' dim')} disabled={!!ans} onClick={() => say(k)}><kbd>{j + 1}</kbd>{CALL[k]}</button>)}</div>
-    <div className="why" aria-live="polite">{ans && <><p><b>{ans === result(g) ? 'Right.' : `They ${CALL[result(g) as 'W'].toLowerCase()}.`}</b> {story(lite, y.y, g)}</p><button className="go" autoFocus onClick={() => { if (i + 1 >= gs.length) end({ score: n.current, of: gs.length, what: `results right in ${y.s.n}`, missed: miss.current }); else { setI(i + 1); setAns(null) } }}>{i + 1 >= gs.length ? 'See your result' : 'Next game'}</button></>}</div></section>
+    <div className="why" aria-live="polite">{ans && <><Slip ok={ans === result(g)} you={CALL[ans as 'W']} was={CALL[result(g) as 'W']}>{story(lite, y.y, g)}</Slip><button className="go" autoFocus onClick={() => { if (i + 1 >= gs.length) end({ score: n.current, of: gs.length, what: `results right in ${y.s.n}`, missed: miss.current }); else { setI(i + 1); setAns(null) } }}>{i + 1 >= gs.length ? 'See your result' : 'Next game'}</button></>}</div></section>
 }
 
 /* ------------------------------------------------------------------ match them up */
@@ -119,14 +122,14 @@ export function PairsGame({ t: whole, te: t, ix, end }: P) {
   return <Match key={i} s={s} at={`Set ${i + 1} of ${sets.length}`} last={i + 1 >= sets.length} tid={t!.id} done={(k, m) => { n.current += k; miss.current.push(...m); if (i + 1 >= sets.length) end({ score: n.current, of: sets.length * 6, what: 'matched first time', missed: miss.current }); else setI(i + 1) }} />
 }
 function Match({ s, at, last, tid, done }: { s: { id: string; t: string; l: string[]; r: string[] }; at: string; last: boolean; tid: string; done: (n: number, m: Miss[]) => void }) {
-  const R = useMemo(() => shuffle(s.r.map((_, i) => i)), [s]), [a, setA] = useState<number | null>(null), [z, setZ] = useState<number | null>(null), [ok, setOk] = useState<number[]>([]), [bad, setBad] = useState<[number, number] | null>(null), wrong = useRef(new Set<number>()), box = useRef<HTMLDivElement>(null), [lines, setLines] = useState<[number, number, number, number][]>([])
-  useEffect(() => { if (a == null || z == null) return; if (a === z) { setOk(o => [...o, a]); record({ id: `${tid}:pr:${s.id}:${norm(s.l[a])}` }, !wrong.current.has(a)); cheer(null, { sign: false, paper: .6 }) } else { wrong.current.add(a); setBad([a, z]); groan(); setTimeout(() => setBad(null), 520) } setA(null); setZ(null) }, [a, z])
+  const R = useMemo(() => shuffle(s.r.map((_, i) => i)), [s]), [a, setA] = useState<number | null>(null), [z, setZ] = useState<number | null>(null), [ok, setOk] = useState<number[]>([]), [bad, setBad] = useState<[number, number] | null>(null), wrong = useRef(new Set<number>()), [said, setSaid] = useState(''), box = useRef<HTMLDivElement>(null), [lines, setLines] = useState<[number, number, number, number][]>([])
+  useEffect(() => { if (a == null || z == null) return; if (a === z) { setOk(o => [...o, a]); record({ id: `${tid}:pr:${s.id}:${norm(s.l[a])}` }, !wrong.current.has(a)); cheer(null, { sign: false, paper: .6 }); setSaid('') } else { wrong.current.add(a); setBad([a, z]); setSaid(`${s.l[a]} does not go with ${s.r[z]}. Try another.`); groan(); setTimeout(() => setBad(null), 520) } setA(null); setZ(null) }, [a, z])
   // The threads that join a pair, redrawn when the page changes size.
   useEffect(() => { const f = () => { const b = box.current; if (!b) return; const at = (s: string) => { const e = b.querySelector<HTMLElement>(s)!, u = e.closest('ul')!; return [u.offsetLeft + e.offsetLeft, e.offsetWidth, u.offsetTop + e.offsetTop + e.offsetHeight / 2] }; setLines(ok.map(k => { const [x, w, y] = at(`[data-l="${k}"]`), [X, , Y] = at(`[data-r="${k}"]`); return [x + w, y, X, Y] })) }; f(); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [ok])
   const full = ok.length === s.l.length, first = s.l.length - wrong.current.size
-  return <section className="match"><p className="meter"><b>{at}</b><span>{ok.length} of {s.l.length} joined</span></p><h2 className="q">{s.t}.</h2><div className="sides" ref={box}><svg aria-hidden>{lines.map(([x, y, X, Y], k) => <path key={k} d={`M${x} ${y} C${x + (X - x) / 2} ${y} ${x + (X - x) / 2} ${Y} ${X} ${Y}`} pathLength={1} />)}</svg>
+  return <section className="match"><p className="meter"><b>{at}</b><span>{ok.length} of {s.l.length} joined</span></p><h2 className="q">{s.t}.</h2><Said bad={!!said} n={said}>{said || (full ? 'All joined.' : 'Tap one on each side.')}</Said><div className="sides" ref={box}><svg aria-hidden>{lines.map(([x, y, X, Y], k) => <path key={k} d={`M${x} ${y} C${x + (X - x) / 2} ${y} ${x + (X - x) / 2} ${Y} ${X} ${Y}`} pathLength={1} />)}</svg>
     <ul>{s.l.map((x, k) => <li key={x}><button data-l={k} disabled={ok.includes(k)} aria-pressed={a === k} className={'tape' + (ok.includes(k) ? ' right' : a === k ? ' held' : '') + (bad?.[0] === k ? ' shake' : '')} onClick={() => setA(a === k ? null : k)}>{x}</button></li>)}</ul><ul>{R.map(k => <li key={k}><button data-r={k} disabled={ok.includes(k)} aria-pressed={z === k} className={'tape' + (ok.includes(k) ? ' right' : z === k ? ' held' : '') + (bad?.[1] === k ? ' shake' : '')} onClick={() => setZ(z === k ? null : k)}>{s.r[k]}</button></li>)}</ul></div>
-    <div className="why">{full ? <button className="go" autoFocus onClick={() => done(first, [...wrong.current].map(k => ({ q: s.l[k], a: s.r[k] })))}>{last ? 'See your result' : 'Next set'}</button> : <p>Tap one on each side.</p>}</div></section>
+    <div className="why">{full ? <button className="go" autoFocus onClick={() => done(first, [...wrong.current].map(k => ({ q: s.l[k], a: s.r[k] })))}>{last ? 'See your result' : 'Next set'}</button> : null}</div></section>
 }
 
 /* ------------------------------------------------------------------ the course */

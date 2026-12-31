@@ -46,9 +46,35 @@ export function Fit({ children, max = 400, min = 24, className = '', as: Tag = '
 export const Link = ({ to, children, className, ...p }: { to: string; children: ReactNode; className?: string } & Record<string, unknown>) => <a href={'#' + to} className={className} {...p}>{children}</a>
 
 /** The referee's cards: one yellow for the first mistake, then you are off. */
-export const Cards = ({ n, max = 2 }: { n: number; max?: number }) => <span className="cards" role="img" aria-label={`${n} of ${max} mistakes used`}>{Array.from({ length: max }, (_, i) => <i key={i} className={i < n ? i === max - 1 ? 'red' : 'yellow' : ''} />)}</span>
+export const Cards = ({ n, max = 2 }: { n: number; max?: number }) => <span className="lives"><small>{n >= max ? 'No lives left' : max - n === 1 ? '1 life left' : `${max - n} lives left`}</small><span className="cards" aria-hidden>{Array.from({ length: max }, (_, i) => <i key={i} className={i < n ? i === max - 1 ? 'red' : 'yellow' : ''} />)}</span></span>
 /** A card held up for a moment after a mistake. */
-export function Booked({ show, red }: { show: number; red?: boolean }) { return show ? <div key={show} className={'booked' + (red ? ' red' : '')} aria-hidden /> : null }
+export function Booked({ show, red }: { show: number; red?: boolean }) { return show ? <div key={show} className={'booked' + (red ? ' red' : '')} aria-hidden><b>{red ? 'Out' : 'Wrong'}</b></div> : null }
+/** What a game says can land below the edge or behind the crowd, so bring it up, along with whatever you need next: the button, or the box you type in. On a phone the button already stays put, and the words only have to clear it. */
+const useSeen = (on: boolean, key: unknown) => {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!on) return
+    const up = () => {
+      const el = ref.current; if (!el) return
+      const go = el.parentElement!.querySelector('.go'), after = el.nextElementSibling, need = go ?? (after?.matches('.guess,.namebox') ? after : null), me = el.getBoundingClientRect(), at = need?.getBoundingClientRect(), strip = document.querySelector<HTMLElement>('.strip'), cover = strip && getComputedStyle(strip).position === 'sticky' ? strip.offsetHeight : 0
+      const over = need && at && getComputedStyle(need).position === 'sticky' ? me.bottom + 26 - at.top : Math.max(me.bottom, at?.bottom ?? 0) + 14 - (innerHeight - cover)
+      if (over > 0) scrollBy({ top: Math.min(over, Math.max(0, me.top - 12)), behavior: calm() ? 'auto' : 'smooth' })
+    }
+    // Twice: the first scroll can be cut short while the page is still growing.
+    const a = setTimeout(up, 60), b = setTimeout(up, 700); return () => { clearTimeout(a); clearTimeout(b) }
+  }, [on, key]); return ref
+}
+/** What you got wrong, in words, on the card itself. It stays up until the next move, always under its own question. */
+export function Slip({ ok, head, you, was, red, children }: { ok?: boolean; head?: ReactNode; you?: ReactNode; was?: ReactNode; red?: boolean; children?: ReactNode }) {
+  const ref = useSeen(true, 0)
+  if (ok) return <p ref={ref as never} className="okline"><b>{head ?? 'Right.'}</b> {children}</p>
+  return <div ref={ref as never} className={'slip' + (red ? ' red' : '')}><b className="disp">{head ?? 'Wrong'}</b><dl>{you != null && <><dt>You said</dt><dd>{you}</dd></>}{was != null && <><dt>Right answer</dt><dd>{was}</dd></>}</dl>{children && <p>{children}</p>}</div>
+}
+/** The same for games that keep moving: one line that names the answer it talks about. Its place is kept, so nothing jumps. */
+export function Said({ bad, n, head = 'Wrong.', children }: { bad?: boolean; n?: number | string; head?: string; children?: ReactNode }) {
+  const ref = useSeen(!!bad && !!children, n)
+  return <p ref={ref as never} className="saidline" role="status">{children && <span key={n} className={bad ? 'slip' : 'okline'}>{bad && head && <b>{head} </b>}{children}</span>}</p>
+}
 
 const Glass = () => <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M13 13l5 5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
 

@@ -27,10 +27,11 @@ export const goals = (y: Year, g: Game) => {
   return [...by].map(([n, m]) => { const at = m.filter(Boolean); return at.length ? `${n} ${at.join(', ')}` : m.length > 1 ? `${n} (${m.length})` : n }).join(', ')
 }
 /** One line that says what happened. */
-export const story = (t: Lite, y: Year, g: Game) => {
+/** What happened in a game. `score` off leaves out the opening sentence, for pages that already show it. */
+export const story = (t: Lite, y: Year, g: Game, score = true) => {
   const x = g[7] ?? {}, opp = y.o[g[3]], bits = [`${t.n} ${board(g)} ${opp}`.replace(/\s+/g, ' '), where(y, g), day(g[0])].filter(Boolean), s = goals(y, g)
   if (x.d) { const best = x.d.map(d => `${man(y, d[0])} ${typeof d[2] === 'number' ? ord(d[2]) : 'did not finish'}${d[1] ? ` from ${ord(d[1])} on the grid` : ''}`).join(', '); return `${opp}, ${day(g[0])}. ${best}.${x.w ? ` ${x.w.split(', ')[0]} won it.` : ''}` }
-  return bits.join(', ') + '.' + (x.p ? ` ${t.n} ${+x.p.split('-')[0] > +x.p.split('-')[1] ? 'won' : 'lost'} the shootout ${x.p}.` : '') + (s ? ` Scorers: ${s}.` : '') + (x.bt ? ` ${man(y, x.bt[0])} made ${x.bt[1]}.` : '') + (x.bw ? ` ${man(y, x.bw[0])} took ${x.bw[1]} for ${x.bw[2]}.` : '')
+  return (score ? bits.join(', ') + '.' : '') + (x.p ? ` ${t.n} ${+x.p.split('-')[0] > +x.p.split('-')[1] ? 'won' : 'lost'} the shootout ${x.p}.` : '') + (s ? ` Scorers: ${s}.` : '') + (x.bt ? ` ${man(y, x.bt[0])} made ${x.bt[1]}.` : '') + (x.bw ? ` ${man(y, x.bw[0])} took ${x.bw[1]} for ${x.bw[2]}.` : '')
 }
 
 /** How much a game matters, so finals come up more than a wet Tuesday in October. */
